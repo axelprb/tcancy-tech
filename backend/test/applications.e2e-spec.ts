@@ -1,0 +1,338 @@
+import fs from "node:fs";
+import path from "node:path";
+import request from "supertest";
+import { app } from "../src/app";
+import { config } from "../src/config";
+import { outbox } from "../src/lib/mailer";
+import { prisma } from "../src/lib/prisma";
+import { createJob, createUser, createUserAndLogin, fakePdf, fakePng, resetDb } from "./helpers";
+
+beforeEach(resetDb);
+afterAll(() => prisma.$disconnect());
+
+const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+function apply(token: string, jobId: string, cv = fakePdf(), coverNote = "I would love to join") {
+  return request(app)
+    .post(`/jobs/${jobId}/applications`)
+    .set(auth(token))
+    .field("coverNote", coverNote)
+    .attach("cv", cv, { filename: "cv.pdf", contentType: "application/pdf" });
+}
+
+const cvFiles = () => {
+  const dir = path.join(config.uploadDir, "cvs");
+  return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+};
+
+// An alumni with one open job, plus a logged-in applicant.
+async function setup() {
+  const owner = await createUserAndLogin("ALUMNI");
+  const job = await createJob(owner.user.id, { title: "Backend Intern", company: "Acme" });
+  const applicant = await createUserAndLogin("APPLICANT");
+  return { owner, job, applicant };
+}
+
+// The same, with the applicant already applied.
+async function setupApplied() {
+  const s = await setup();
+  const res = await apply(s.applicant.token, s.job.id);
+  outbox.length = 0;
+  return { ...s, applicationId: res.body.application.id as string };
+}
+
+describe("POST /jobs/:id/applications", () => {
+  it("applies with a CV and emails the job owner (201)", async () => {
+    const { owner, job, applicant } = await setup();
+
+    const res = await apply(applicant.token, job.id);
+
+    expect(res.status).toBe(201);
+    expect(res.body.application).toMatchObject({
+      status: "SUBMITTED",
+      coverNote: "I would love to join",
+      job: { id: job.id, title: "Backend Intern" },
+      applicant: { id: applicant.user.id },
+    });
+    expect(cvFiles()).toHaveLength(1);
+    expect(outbox).toEqual([expect.objectContaining({ to: owner.user.email, subject: "New application for Backend Intern" })]);
+  });
+
+  it("rejects applying twice to the same job and removes the extra CV (409)", async () => {
+    const { job, applicant } = await setup();
+    await apply(applicant.token, job.id);
+
+    const res = await apply(applicant.token, job.id);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("ALREADY_APPLIED");
+    expect(cvFiles()).toHaveLength(1);
+  });
+
+  it("rejects a closed job (400)", async () => {
+    const owner = await createUser("ALUMNI");
+    const job = await createJob(owner.id, { status: "CLOSED" });
+    const { token } = await createUserAndLogin("APPLICANT");
+
+    const res = await apply(token, job.id);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("JOB_CLOSED");
+    expect(cvFiles()).toHaveLength(0);
+  });
+
+  it("rejects a job whose deadline has passed (400)", async () => {
+    const owner = await createUser("ALUMNI");
+    const job = await createJob(owner.id);
+    await prisma.job.update({ where: { id: job.id }, data: { deadline: new Date("2020-01-01") } });
+    const { token } = await createUserAndLogin("APPLICANT");
+
+    const res = await apply(token, job.id);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 404 for a job that does not exist", async () => {
+    const { token } = await createUserAndLogin("APPLICANT");
+    const res = await apply(token, "00000000-0000-0000-0000-000000000000");
+    expect(res.status).toBe(404);
+    expect(cvFiles()).toHaveLength(0);
+  });
+
+  it("rejects a CV that is not a PDF (400)", async () => {
+    const { job, applicant } = await setup();
+
+    const res = await request(app)
+      .post(`/jobs/${job.id}/applications`)
+      .set(auth(applicant.token))
+      .attach("cv", fakePng(), { filename: "cv.png", contentType: "image/png" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("INVALID_FILE_TYPE");
+  });
+
+  it("rejects a CV larger than 2 MB (413)", async () => {
+    const { job, applicant } = await setup();
+    const res = await apply(applicant.token, job.id, fakePdf(2 * 1024 * 1024 + 1));
+    expect(res.status).toBe(413);
+  });
+
+  it("rejects a cover note longer than 2000 characters (400)", async () => {
+    const { job, applicant } = await setup();
+    const res = await apply(applicant.token, job.id, fakePdf(), "x".repeat(2001));
+
+    expect(res.status).toBe(400);
+    expect(cvFiles()).toHaveLength(0);
+  });
+
+  it("rejects an alumni trying to apply (403)", async () => {
+    const { owner, job } = await setup();
+    const res = await apply(owner.token, job.id);
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects a request without a token (401)", async () => {
+    const { job } = await setup();
+    const res = await request(app)
+      .post(`/jobs/${job.id}/applications`)
+      .attach("cv", fakePdf(), { filename: "cv.pdf", contentType: "application/pdf" });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("GET /jobs/:id/applications", () => {
+  it("lets the job owner list applicants with a status filter and pagination (200)", async () => {
+    const { owner, job, applicant } = await setup();
+    await apply(applicant.token, job.id);
+    const second = await createUserAndLogin("APPLICANT");
+    const secondApp = await apply(second.token, job.id);
+    await prisma.application.update({ where: { id: secondApp.body.application.id }, data: { status: "REVIEWED" } });
+
+    const all = await request(app).get(`/jobs/${job.id}/applications`).set(auth(owner.token));
+    expect(all.status).toBe(200);
+    expect(all.body.total).toBe(2);
+    expect(all.body.items[0].applicant).toMatchObject({ id: applicant.user.id, email: applicant.user.email });
+
+    const reviewed = await request(app).get(`/jobs/${job.id}/applications?status=REVIEWED&limit=1`).set(auth(owner.token));
+    expect(reviewed.body).toMatchObject({ total: 1, limit: 1 });
+    expect(reviewed.body.items[0].applicant.id).toBe(second.user.id);
+  });
+
+  it("rejects another alumni (403)", async () => {
+    const { job } = await setup();
+    const { token } = await createUserAndLogin("ALUMNI");
+
+    const res = await request(app).get(`/jobs/${job.id}/applications`).set(auth(token));
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 404 for a job that does not exist", async () => {
+    const { token } = await createUserAndLogin("ALUMNI");
+    const res = await request(app).get("/jobs/00000000-0000-0000-0000-000000000000/applications").set(auth(token));
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("PATCH /applications/:id/status", () => {
+  it("lets the job owner accept and emails the applicant (200)", async () => {
+    const { owner, applicant, applicationId } = await setupApplied();
+
+    const res = await request(app)
+      .patch(`/applications/${applicationId}/status`)
+      .set(auth(owner.token))
+      .send({ status: "ACCEPTED" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.application.status).toBe("ACCEPTED");
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]).toMatchObject({ to: applicant.user.email });
+    expect(outbox[0].text).toContain("accepted");
+  });
+
+  it("does not email again when the status does not change (200)", async () => {
+    const { owner, applicationId } = await setupApplied();
+    await request(app).patch(`/applications/${applicationId}/status`).set(auth(owner.token)).send({ status: "REVIEWED" });
+
+    const res = await request(app).patch(`/applications/${applicationId}/status`).set(auth(owner.token)).send({ status: "REVIEWED" });
+
+    expect(res.status).toBe(200);
+    expect(outbox).toHaveLength(1);
+  });
+
+  it("rejects an alumni who does not own the job (403)", async () => {
+    const { applicationId } = await setupApplied();
+    const { token } = await createUserAndLogin("ALUMNI");
+
+    const res = await request(app).patch(`/applications/${applicationId}/status`).set(auth(token)).send({ status: "ACCEPTED" });
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects the applicant changing their own status (403)", async () => {
+    const { applicant, applicationId } = await setupApplied();
+    const res = await request(app).patch(`/applications/${applicationId}/status`).set(auth(applicant.token)).send({ status: "ACCEPTED" });
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects an invalid status (400)", async () => {
+    const { owner, applicationId } = await setupApplied();
+    const res = await request(app).patch(`/applications/${applicationId}/status`).set(auth(owner.token)).send({ status: "SUBMITTED" });
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 404 for an application that does not exist", async () => {
+    const { token } = await createUserAndLogin("ALUMNI");
+    const res = await request(app)
+      .patch("/applications/00000000-0000-0000-0000-000000000000/status")
+      .set(auth(token))
+      .send({ status: "ACCEPTED" });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /applications/:id and /applications/:id/cv", () => {
+  it("lets the applicant and the job owner see the application and download the CV (200)", async () => {
+    const s = await setup();
+    const cv = fakePdf(700);
+    const created = await apply(s.applicant.token, s.job.id, cv);
+    const id = created.body.application.id;
+
+    for (const token of [s.applicant.token, s.owner.token]) {
+      const detail = await request(app).get(`/applications/${id}`).set(auth(token));
+      expect(detail.status).toBe(200);
+      expect(detail.body.application.id).toBe(id);
+
+      const file = await request(app).get(`/applications/${id}/cv`).set(auth(token)).buffer(true);
+      expect(file.status).toBe(200);
+      expect(file.headers["content-type"]).toBe("application/pdf");
+      expect(Buffer.compare(file.body, cv)).toBe(0);
+    }
+  });
+
+  it("hides the application and CV from anyone else (403)", async () => {
+    const { applicationId } = await setupApplied();
+    const { token } = await createUserAndLogin("APPLICANT");
+
+    expect((await request(app).get(`/applications/${applicationId}`).set(auth(token))).status).toBe(403);
+    expect((await request(app).get(`/applications/${applicationId}/cv`).set(auth(token))).status).toBe(403);
+  });
+
+  it("returns 404 for an application that does not exist", async () => {
+    const { token } = await createUserAndLogin("APPLICANT");
+    const res = await request(app).get("/applications/00000000-0000-0000-0000-000000000000").set(auth(token));
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /me/applications", () => {
+  it("lists only my applications, newest first, with a status filter (200)", async () => {
+    const owner = await createUser("ALUMNI");
+    const jobA = await createJob(owner.id, { title: "Job A" });
+    const jobB = await createJob(owner.id, { title: "Job B" });
+    const me = await createUserAndLogin("APPLICANT");
+    const other = await createUserAndLogin("APPLICANT");
+    await apply(me.token, jobA.id);
+    const b = await apply(me.token, jobB.id);
+    await apply(other.token, jobA.id);
+    await prisma.application.update({ where: { id: b.body.application.id }, data: { status: "ACCEPTED" } });
+
+    const all = await request(app).get("/me/applications").set(auth(me.token));
+    expect(all.status).toBe(200);
+    expect(all.body.items.map((a: { job: { title: string } }) => a.job.title)).toEqual(["Job B", "Job A"]);
+
+    const accepted = await request(app).get("/me/applications?status=ACCEPTED").set(auth(me.token));
+    expect(accepted.body.items.map((a: { job: { title: string } }) => a.job.title)).toEqual(["Job B"]);
+  });
+
+  it("rejects an alumni (403)", async () => {
+    const { token } = await createUserAndLogin("ALUMNI");
+    const res = await request(app).get("/me/applications").set(auth(token));
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("DELETE /jobs/:id with applications", () => {
+  it("deletes the applications and their CV files too (200)", async () => {
+    const { owner, job } = await setupApplied();
+
+    const res = await request(app).delete(`/jobs/${job.id}`).set(auth(owner.token));
+
+    expect(res.status).toBe(200);
+    expect(await prisma.application.count()).toBe(0);
+    expect(cvFiles()).toHaveLength(0);
+  });
+});
+
+describe("DELETE /me/applications/:id (withdraw)", () => {
+  it("withdraws a submitted application and deletes the CV (200)", async () => {
+    const { applicant, applicationId } = await setupApplied();
+
+    const res = await request(app).delete(`/me/applications/${applicationId}`).set(auth(applicant.token));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: applicationId, deleted: true });
+    expect(await prisma.application.count()).toBe(0);
+    expect(cvFiles()).toHaveLength(0);
+  });
+
+  it("refuses once the owner has processed it (409)", async () => {
+    const { applicant, applicationId } = await setupApplied();
+    await prisma.application.update({ where: { id: applicationId }, data: { status: "REVIEWED" } });
+
+    const res = await request(app).delete(`/me/applications/${applicationId}`).set(auth(applicant.token));
+    expect(res.status).toBe(409);
+  });
+
+  it("rejects another applicant (403)", async () => {
+    const { applicationId } = await setupApplied();
+    const { token } = await createUserAndLogin("APPLICANT");
+
+    const res = await request(app).delete(`/me/applications/${applicationId}`).set(auth(token));
+    expect(res.status).toBe(403);
+    expect(await prisma.application.count()).toBe(1);
+  });
+
+  it("returns 404 for an application that does not exist", async () => {
+    const { token } = await createUserAndLogin("APPLICANT");
+    const res = await request(app).delete("/me/applications/00000000-0000-0000-0000-000000000000").set(auth(token));
+    expect(res.status).toBe(404);
+  });
+});

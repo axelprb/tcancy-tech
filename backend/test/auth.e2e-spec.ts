@@ -1,0 +1,218 @@
+import request from "supertest";
+import { app } from "../src/app";
+import { prisma } from "../src/lib/prisma";
+import { signAccessToken } from "../src/lib/tokens";
+import { createUser, createUserAndLogin, login, PASSWORD, resetDb } from "./helpers";
+
+beforeEach(resetDb);
+afterAll(() => prisma.$disconnect());
+
+// Returns just the "refresh_token=..." part of a Set-Cookie header, as a browser would send it back.
+function refreshCookie(setCookie: string[]): string {
+  const cookie = setCookie.find((c) => c.startsWith("refresh_token="));
+  if (!cookie) throw new Error("no refresh cookie");
+  return cookie.split(";")[0];
+}
+
+describe("POST /auth/register", () => {
+  const valid = { email: "Budi@Example.com", name: "Budi", password: "Secret123", role: "APPLICANT" };
+
+  it("creates a user and never returns the password hash (201)", async () => {
+    const res = await request(app).post("/auth/register").send(valid);
+
+    expect(res.status).toBe(201);
+    expect(res.body.user).toMatchObject({ email: "budi@example.com", name: "Budi", role: "APPLICANT" });
+    expect(res.body.user.passwordHash).toBeUndefined();
+
+    const saved = await prisma.user.findUniqueOrThrow({ where: { email: "budi@example.com" } });
+    expect(saved.passwordHash).not.toBe("Secret123");
+    expect(saved.passwordHash.startsWith("$argon2")).toBe(true);
+  });
+
+  it("rejects a duplicate email (409)", async () => {
+    await request(app).post("/auth/register").send(valid);
+    const res = await request(app).post("/auth/register").send({ ...valid, email: "budi@example.com" });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("EMAIL_TAKEN");
+  });
+
+  it.each([
+    ["invalid email", { email: "not-an-email" }, "email"],
+    ["short password", { password: "Ab1" }, "password"],
+    ["password without a number", { password: "abcdefghij" }, "password"],
+    ["missing name", { name: undefined }, "name"],
+    ["self-registering as admin", { role: "ADMIN" }, "role"],
+  ])("rejects %s (400)", async (_label, override, field) => {
+    const res = await request(app).post("/auth/register").send({ ...valid, ...override });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(res.body.error.details.map((d: { path: string }) => d.path)).toContain(field);
+  });
+
+  it("rejects a malformed JSON body (400)", async () => {
+    const res = await request(app)
+      .post("/auth/register")
+      .set("Content-Type", "application/json")
+      .send("{not json");
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("INVALID_JSON");
+  });
+});
+
+describe("POST /auth/login", () => {
+  it("returns an access token, the user and an httpOnly refresh cookie (200)", async () => {
+    const user = await createUser("ALUMNI");
+
+    const res = await request(app).post("/auth/login").send({ email: user.email.toUpperCase(), password: PASSWORD });
+
+    expect(res.status).toBe(200);
+    expect(typeof res.body.accessToken).toBe("string");
+    expect(res.body.user).toMatchObject({ id: user.id, role: "ALUMNI" });
+    const cookie = (res.headers["set-cookie"] as unknown as string[]).join(";");
+    expect(cookie).toMatch(/refresh_token=/);
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/Path=\/auth/);
+  });
+
+  it("rejects a wrong password (401)", async () => {
+    const user = await createUser();
+    const res = await request(app).post("/auth/login").send({ email: user.email, password: "Wrong1234" });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("INVALID_CREDENTIALS");
+  });
+
+  it("gives the same answer for an unknown email (401)", async () => {
+    const res = await request(app).post("/auth/login").send({ email: "nobody@test.local", password: PASSWORD });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("INVALID_CREDENTIALS");
+  });
+});
+
+describe("GET /auth/me", () => {
+  it("returns the current user with a valid token (200)", async () => {
+    const { user, token } = await createUserAndLogin();
+
+    const res = await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.id).toBe(user.id);
+  });
+
+  it("rejects a request without a token (401)", async () => {
+    const res = await request(app).get("/auth/me");
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects a tampered token (401)", async () => {
+    const { token } = await createUserAndLogin();
+    const res = await request(app).get("/auth/me").set("Authorization", `Bearer ${token}x`);
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects a valid token for a deleted user (401)", async () => {
+    const user = await createUser();
+    const token = signAccessToken(user);
+    await prisma.user.delete({ where: { id: user.id } });
+
+    const res = await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("POST /auth/refresh", () => {
+  it("issues a new access token and rotates the refresh cookie (200)", async () => {
+    const { cookie } = await createUserAndLogin();
+
+    const res = await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie));
+
+    expect(res.status).toBe(200);
+    expect(typeof res.body.accessToken).toBe("string");
+    const next = refreshCookie(res.headers["set-cookie"] as unknown as string[]);
+    expect(next).not.toBe(refreshCookie(cookie));
+  });
+
+  it("rejects a request without a cookie (401)", async () => {
+    const res = await request(app).post("/auth/refresh");
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects an unknown token (401)", async () => {
+    const res = await request(app).post("/auth/refresh").set("Cookie", "refresh_token=made-up");
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects an expired token (401)", async () => {
+    const { user, cookie } = await createUserAndLogin();
+    await prisma.refreshToken.updateMany({ where: { userId: user.id }, data: { expiresAt: new Date(0) } });
+
+    const res = await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie));
+    expect(res.status).toBe(401);
+  });
+
+  it("treats a reused token as stolen and ends every session of that user (401)", async () => {
+    const { user, cookie } = await createUserAndLogin();
+    const first = await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie));
+    const newest = refreshCookie(first.headers["set-cookie"] as unknown as string[]);
+
+    // The old token is used again, e.g. by an attacker who copied it.
+    const reuse = await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie));
+    expect(reuse.status).toBe(401);
+    expect(reuse.body.error.code).toBe("TOKEN_REUSED");
+
+    // The legitimate newest token no longer works either.
+    const after = await request(app).post("/auth/refresh").set("Cookie", newest);
+    expect(after.status).toBe(401);
+    expect(await prisma.refreshToken.count({ where: { userId: user.id, revokedAt: null } })).toBe(0);
+  });
+});
+
+describe("POST /auth/logout", () => {
+  it("revokes the refresh token so it cannot be used again (204)", async () => {
+    const { cookie } = await createUserAndLogin();
+
+    const res = await request(app).post("/auth/logout").set("Cookie", refreshCookie(cookie));
+    expect(res.status).toBe(204);
+
+    const refresh = await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie));
+    expect(refresh.status).toBe(401);
+  });
+
+  it("succeeds even without a session (204)", async () => {
+    const res = await request(app).post("/auth/logout");
+    expect(res.status).toBe(204);
+  });
+});
+
+describe("unknown routes", () => {
+  it("returns 404 in the standard error shape", async () => {
+    const res = await request(app).get("/does-not-exist");
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("full flow", () => {
+  it("register → login → me → refresh → logout", async () => {
+    const reg = await request(app)
+      .post("/auth/register")
+      .send({ email: "flow@test.local", name: "Flow", password: "Secret123", role: "ALUMNI" });
+    expect(reg.status).toBe(201);
+
+    const { token, cookie } = await login("flow@test.local", "Secret123");
+    const me = await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`);
+    expect(me.body.user.email).toBe("flow@test.local");
+
+    const refreshed = await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie));
+    expect(refreshed.status).toBe(200);
+
+    const out = await request(app)
+      .post("/auth/logout")
+      .set("Cookie", refreshCookie(refreshed.headers["set-cookie"] as unknown as string[]));
+    expect(out.status).toBe(204);
+  });
+});

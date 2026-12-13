@@ -1,0 +1,49 @@
+// Mirrors the backend responses (see docs/api.md).
+export type Role = "APPLICANT" | "ALUMNI" | "ADMIN";
+export type AlumniStatus = "PENDING" | "VERIFIED" | "REJECTED";
+export type JobType = "FULL_TIME" | "PART_TIME" | "INTERNSHIP" | "CONTRACT";
+export type WorkMode = "ONSITE" | "REMOTE" | "HYBRID";
+export type ApplicationStatus = "SUBMITTED" | "REVIEWED" | "ACCEPTED" | "REJECTED";
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  alumniStatus: AlumniStatus | null;
+  createdAt: string;
+};
+
+export type Skill = { id: number; name: string };
+
+export type Job = {
+  id: string;
+  title: string;
+  company: string;
+  type: JobType;
+  workMode: WorkMode;
+  location: string | null;
+  description: string;
+  deadline: string | null;
+  status: "OPEN" | "CLOSED";
+  createdAt: string;
+  updatedAt: string;
+  owner: { id: string; name: string };
+  skills: Skill[];
+};
+
+export type Paginated<T> = { items: T[]; page: number; limit: number; total: number; totalPages: number };
+
+export type MyJob = Job & { applicationCount: number };
+
+export type Application = {
+  id: string;
+  status: ApplicationStatus;
+  coverNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  job: { id: string; title: string; company: string; status: "OPEN" | "CLOSED" };
+  applicant: { id: string; name: string; email: string };
+};
+
+export type AlumniEntry = User & { hasProof: boolean; rejectionReason: string | null };

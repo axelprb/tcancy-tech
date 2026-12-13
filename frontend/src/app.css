@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+/* The landing page uses the design kit's classes (static/assets); keep Tailwind from emitting
+   look-alike utilities for them (grid columns, inset offsets). */
+@source not "./lib/components/landing";
+@source not "./routes/(marketing)";
+@source not "../static";
+
+/* One palette for the app pages, the same values as the landing page's kit tokens (--p-*). */
+@theme {
+  --font-sans: "Host Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-canvas: #f5f8fc;
+  --color-surface: #e9f0f9;
+  --color-ink: #0d1b2a;
+  --color-muted: #434e59;
+  --color-line: #dbe3ec;
+  --color-brand: #1a6fd1;
+  --color-brand-dark: #155bb0;
+  --color-brand-soft: #e3eefb;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+}

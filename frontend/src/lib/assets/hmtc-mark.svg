@@ -1,0 +1,8 @@
+<!-- Core of the HMTC Informatics ITS logo (the split C, the gate and its lines), white on transparent for ElectricLogo to trace. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 180 650 590" width="650" height="590" fill="#fff">
+  <path d="M705 198H400C240 198 120 300 100 447H230C245 380 300 330 380 330H705Z" />
+  <path d="M705 752H400C240 752 120 650 100 507H230C245 575 300 625 380 625H705Z" />
+  <path d="M550 350H385C305 350 250 410 250 477S305 605 385 605H550Z" />
+  <path d="M550 344h158v12H550zM550 406h158v12H550zM550 471h158v12H550zM550 535h158v12H550zM550 599h158v12H550zM95 471h128v12H95z" />
+  <circle cx="237" cy="477" r="12" />
+</svg>

@@ -4,9 +4,11 @@ import { z } from "zod";
 import { config } from "../config";
 import { HttpError, parse } from "../lib/errors";
 import { prisma } from "../lib/prisma";
-import { hashToken, newRefreshToken, signAccessToken } from "../lib/tokens";
+import { hashToken, newToken, signAccessToken } from "../lib/tokens";
+import { sendMail } from "../lib/mailer";
 import { toPublicUser } from "../lib/users";
 import { requireAuth } from "../middleware/auth";
+import { clearLoginFailures, forgotPasswordLimit, loginAccountLimit, loginIpLimit, registerLimit } from "../middleware/rate-limit";
 import type { User } from "../generated/prisma/client";
 
 export const authRouter = Router();
@@ -22,34 +24,38 @@ const cookieOptions = {
 
 const email = z.email().max(254).transform((e) => e.toLowerCase());
 
+const newPassword = z
+  .string()
+  .min(8, "At least 8 characters")
+  .max(128)
+  .regex(/[A-Za-z]/, "Must contain a letter")
+  .regex(/[0-9]/, "Must contain a number");
+
 const registerSchema = z.object({
   email,
   name: z.string().trim().min(1).max(100),
-  password: z
-    .string()
-    .min(8, "At least 8 characters")
-    .max(128)
-    .regex(/[A-Za-z]/, "Must contain a letter")
-    .regex(/[0-9]/, "Must contain a number"),
+  password: newPassword,
   // ADMIN is never self-registered; it comes from the seed.
   role: z.enum(["APPLICANT", "ALUMNI"]),
 });
 
 const loginSchema = z.object({ email, password: z.string().min(1).max(128) });
+const forgotSchema = z.object({ email });
+const resetSchema = z.object({ token: z.string().max(100), password: newPassword });
 
 // Compared against when the email does not exist, so a missing account takes as long as a wrong password.
 const dummyHash = argon2.hash("not-a-real-password");
 
 // Creates a new refresh token row, sets the cookie, and returns the body every login-like endpoint sends.
 async function startSession(res: Response, user: User) {
-  const token = newRefreshToken();
+  const token = newToken();
   const expiresAt = new Date(Date.now() + config.refreshTokenDays * 24 * 60 * 60 * 1000);
   await prisma.refreshToken.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt } });
   res.cookie(REFRESH_COOKIE, token, { ...cookieOptions, expires: expiresAt });
   return { accessToken: signAccessToken(user), user: toPublicUser(user) };
 }
 
-authRouter.post("/register", async (req, res) => {
+authRouter.post("/register", registerLimit, async (req, res) => {
   const body = parse(registerSchema, req.body);
   const existing = await prisma.user.findUnique({ where: { email: body.email } });
   if (existing) throw new HttpError(409, "EMAIL_TAKEN", "Email is already registered");
@@ -65,14 +71,68 @@ authRouter.post("/register", async (req, res) => {
   res.status(201).json({ user: toPublicUser(user) });
 });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", loginIpLimit, loginAccountLimit, async (req, res) => {
   const body = parse(loginSchema, req.body);
   const user = await prisma.user.findUnique({ where: { email: body.email } });
   const ok = await argon2.verify(user?.passwordHash ?? (await dummyHash), body.password);
   // Same message for unknown email and wrong password, so emails cannot be probed.
   if (!user || !ok) throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is wrong");
 
+  // Expired tokens are useless. Revoked ones stay until they expire, because reuse detection needs them.
+  await prisma.refreshToken.deleteMany({ where: { userId: user.id, expiresAt: { lt: new Date() } } });
   res.json(await startSession(res, user));
+});
+
+authRouter.post("/forgot-password", forgotPasswordLimit, async (req, res) => {
+  const body = parse(forgotSchema, req.body);
+  const user = await prisma.user.findUnique({ where: { email: body.email } });
+  // At most one email every 2 minutes per account, so nobody can flood someone else's inbox.
+  const recent =
+    user &&
+    (await prisma.passwordResetToken.findFirst({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 2 * 60 * 1000) } },
+    }));
+
+  if (user && !recent) {
+    const token = newToken();
+    const expiresAt = new Date(Date.now() + config.passwordResetMinutes * 60 * 1000);
+    // Only the newest link works.
+    await prisma.$transaction([
+      prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
+      prisma.passwordResetToken.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt } }),
+    ]);
+    // Not awaited: the extra seconds would reveal that the account exists. sendMail never throws.
+    // The token is after "#", which browsers do not send to servers, so it stays out of the access logs.
+    void sendMail({
+      to: user.email,
+      subject: "Reset your TCancy password",
+      text: `Hi ${user.name},\n\nOpen this link to choose a new password. It works once and expires in ${config.passwordResetMinutes} minutes:\n${config.frontendOrigin}/reset-password#${token}\n\nIf you did not ask for this, ignore this email. Your password stays the same.`,
+    });
+  }
+  res.json({ message: "If the email is registered, we sent a link" });
+});
+
+authRouter.post("/reset-password", async (req, res) => {
+  const body = parse(resetSchema, req.body);
+  const row = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash: hashToken(body.token) },
+    include: { user: true },
+  });
+  if (!row || row.expiresAt < new Date()) {
+    throw new HttpError(400, "INVALID_RESET_TOKEN", "This link is invalid or has expired");
+  }
+
+  const passwordHash = await argon2.hash(body.password);
+  await prisma.$transaction([
+    // Fails if the same link was used a moment ago, which rolls everything back.
+    prisma.passwordResetToken.delete({ where: { id: row.id } }),
+    prisma.user.update({ where: { id: row.userId }, data: { passwordHash } }),
+    // Whoever knew the old password is logged out everywhere.
+    prisma.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
+  ]);
+  clearLoginFailures(req, row.user.email);
+  res.clearCookie(REFRESH_COOKIE, cookieOptions);
+  res.status(204).end();
 });
 
 authRouter.post("/refresh", async (req, res) => {

@@ -42,3 +42,13 @@ export const applicationStatusTone = {
 } as const;
 
 export const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+// Same rules as backend/src/lib/application-status.ts, so the form only offers what the API accepts.
+export const nextStatuses: Record<ApplicationStatus, ApplicationStatus[]> = {
+  SUBMITTED: ["REVIEWED", "ACCEPTED", "REJECTED"],
+  REVIEWED: ["ACCEPTED", "REJECTED"],
+  ACCEPTED: ["REVIEWED", "REJECTED"],
+  REJECTED: [],
+};

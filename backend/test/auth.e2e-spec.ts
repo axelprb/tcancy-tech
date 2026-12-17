@@ -1,5 +1,6 @@
 import request from "supertest";
 import { app } from "../src/app";
+import { outbox } from "../src/lib/mailer";
 import { prisma } from "../src/lib/prisma";
 import { signAccessToken } from "../src/lib/tokens";
 import { createUser, createUserAndLogin, login, PASSWORD, resetDb } from "./helpers";
@@ -51,6 +52,14 @@ describe("POST /auth/register", () => {
     expect(res.body.error.details.map((d: { path: string }) => d.path)).toContain(field);
   });
 
+  it("limits registrations from one IP (429)", async () => {
+    for (let i = 0; i < 20; i++) await request(app).post("/auth/register").send({});
+    const res = await request(app).post("/auth/register").send(valid);
+
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe("RATE_LIMITED");
+  });
+
   it("rejects a malformed JSON body (400)", async () => {
     const res = await request(app)
       .post("/auth/register")
@@ -83,6 +92,31 @@ describe("POST /auth/login", () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("INVALID_CREDENTIALS");
+  });
+
+  it("blocks the 6th wrong password for one account, but not other accounts (429)", async () => {
+    const [target, other] = [await createUser(), await createUser()];
+    const attempt = (email: string, password: string) => request(app).post("/auth/login").send({ email, password });
+
+    for (let i = 0; i < 5; i++) expect((await attempt(target.email, "Wrong1234")).status).toBe(401);
+
+    // Even the right password is refused now, and changing the letter case does not get around it.
+    const blocked = await attempt(target.email.toUpperCase(), PASSWORD);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe("RATE_LIMITED");
+    expect((await attempt(other.email, PASSWORD)).status).toBe(200);
+  });
+
+  it("does not count successful logins (200)", async () => {
+    const user = await createUser();
+    for (let i = 0; i < 7; i++) await login(user.email);
+  });
+
+  it("removes expired refresh tokens of that user", async () => {
+    const { user } = await createUserAndLogin();
+    await prisma.refreshToken.updateMany({ data: { expiresAt: new Date(0) } });
+    await login(user.email);
+    expect(await prisma.refreshToken.count()).toBe(1);
   });
 
   it("gives the same answer for an unknown email (401)", async () => {
@@ -168,6 +202,89 @@ describe("POST /auth/refresh", () => {
     const after = await request(app).post("/auth/refresh").set("Cookie", newest);
     expect(after.status).toBe(401);
     expect(await prisma.refreshToken.count({ where: { userId: user.id, revokedAt: null } })).toBe(0);
+  });
+});
+
+describe("password reset", () => {
+  const forgot = (email: string) => request(app).post("/auth/forgot-password").send({ email });
+  const reset = (token: string, password = "NewPass456") =>
+    request(app).post("/auth/reset-password").send({ token, password });
+
+  // The email is sent in the background, so wait for it before reading the link.
+  async function requestToken(email: string) {
+    await forgot(email);
+    for (let i = 0; i < 50 && !outbox.length; i++) await new Promise((r) => setTimeout(r, 20));
+    return outbox[0].text.match(/reset-password#(\S+)/)![1];
+  }
+
+  it("changes the password, ends every session and works only once", async () => {
+    const { user, cookie } = await createUserAndLogin();
+    // Too many wrong guesses: the reset must also lift this block.
+    for (let i = 0; i < 5; i++) await request(app).post("/auth/login").send({ email: user.email, password: "Wrong1234" });
+    const token = await requestToken(user.email);
+    expect(outbox[0].to).toBe(user.email);
+    expect((await prisma.passwordResetToken.findFirstOrThrow()).tokenHash).not.toBe(token);
+
+    expect((await reset(token)).status).toBe(204);
+
+    expect((await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie))).status).toBe(401);
+    expect((await request(app).post("/auth/login").send({ email: user.email, password: PASSWORD })).status).toBe(401);
+    await login(user.email, "NewPass456");
+    const again = await reset(token, "Another789");
+    expect(again.status).toBe(400);
+    expect(again.body.error.code).toBe("INVALID_RESET_TOKEN");
+  });
+
+  it("gives the same answer for an unknown email and sends nothing (200)", async () => {
+    const user = await createUser();
+    const known = await forgot(user.email);
+    const unknown = await forgot("nobody@test.local");
+
+    expect(unknown.status).toBe(200);
+    expect(unknown.body).toEqual(known.body);
+    expect(await prisma.passwordResetToken.count()).toBe(1);
+  });
+
+  it("sends one email when asked twice in a row", async () => {
+    const user = await createUser();
+    const token = await requestToken(user.email);
+    await forgot(user.email);
+
+    expect(outbox).toHaveLength(1);
+    expect((await reset(token)).status).toBe(204);
+  });
+
+  it("replaces an older link with the newest one", async () => {
+    const user = await createUser();
+    const old = await requestToken(user.email);
+    await prisma.passwordResetToken.updateMany({ data: { createdAt: new Date(Date.now() - 5 * 60 * 1000) } });
+    outbox.length = 0;
+    const newest = await requestToken(user.email);
+
+    expect((await reset(old)).status).toBe(400);
+    expect((await reset(newest)).status).toBe(204);
+  });
+
+  it("rejects an expired link (400)", async () => {
+    const user = await createUser();
+    const token = await requestToken(user.email);
+    await prisma.passwordResetToken.updateMany({ data: { expiresAt: new Date(0) } });
+    expect((await reset(token)).status).toBe(400);
+  });
+
+  it("rejects a weak password and keeps the link usable (400)", async () => {
+    const user = await createUser();
+    const token = await requestToken(user.email);
+
+    const res = await reset(token, "short");
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].path).toBe("password");
+    expect((await reset(token)).status).toBe(204);
+  });
+
+  it("limits requests from one IP (429)", async () => {
+    for (let i = 0; i < 20; i++) await forgot("nobody@test.local");
+    expect((await forgot("nobody@test.local")).status).toBe(429);
   });
 });
 

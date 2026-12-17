@@ -198,6 +198,68 @@ describe("PATCH /applications/:id/status", () => {
     expect(outbox).toHaveLength(1);
   });
 
+  it("saves the note in the history and sends it in the email (200)", async () => {
+    const { owner, applicant, applicationId } = await setupApplied();
+    const patch = (body: object) => request(app).patch(`/applications/${applicationId}/status`).set(auth(owner.token)).send(body);
+    await patch({ status: "REVIEWED" });
+    await patch({ status: "ACCEPTED", note: "  Interview on Monday  " });
+
+    const res = await request(app).get(`/applications/${applicationId}`).set(auth(applicant.token));
+
+    expect(res.body.application.history).toMatchObject([
+      { fromStatus: "SUBMITTED", toStatus: "REVIEWED", note: null },
+      { fromStatus: "REVIEWED", toStatus: "ACCEPTED", note: "Interview on Monday" },
+    ]);
+    expect(outbox[0].text).not.toContain("Note from");
+    expect(outbox[1].text).toContain("Interview on Monday");
+  });
+
+  it.each([
+    ["SUBMITTED", "REVIEWED", 200],
+    ["SUBMITTED", "ACCEPTED", 200],
+    ["SUBMITTED", "REJECTED", 200],
+    ["REVIEWED", "ACCEPTED", 200],
+    ["REVIEWED", "REJECTED", 200],
+    ["ACCEPTED", "REVIEWED", 200],
+    ["ACCEPTED", "REJECTED", 200],
+    ["REJECTED", "REVIEWED", 409],
+    ["REJECTED", "ACCEPTED", 409],
+  ] as const)("moves %s to %s (%i)", async (from, to, expected) => {
+    const { owner, applicationId } = await setupApplied();
+    await prisma.application.update({ where: { id: applicationId }, data: { status: from } });
+
+    const res = await request(app).patch(`/applications/${applicationId}/status`).set(auth(owner.token)).send({ status: to });
+
+    expect(res.status).toBe(expected);
+    if (expected === 409) expect(res.body.error.code).toBe("INVALID_TRANSITION");
+    expect(await prisma.applicationStatusHistory.count()).toBe(expected === 200 ? 1 : 0);
+    expect(outbox).toHaveLength(expected === 200 ? 1 : 0);
+  });
+
+  it("lets only one of two simultaneous changes win", async () => {
+    const { owner, applicationId } = await setupApplied();
+    const patch = (status: string) =>
+      request(app).patch(`/applications/${applicationId}/status`).set(auth(owner.token)).send({ status });
+
+    await Promise.all([patch("ACCEPTED"), patch("REJECTED")]);
+
+    const { status } = await prisma.application.findUniqueOrThrow({ where: { id: applicationId } });
+    const history = await prisma.applicationStatusHistory.findMany({ orderBy: { createdAt: "asc" } });
+    // Whatever the timing, the history is one unbroken chain that ends at the current status.
+    expect(history[0].fromStatus).toBe("SUBMITTED");
+    expect(history.at(-1)!.toStatus).toBe(status);
+    if (history[1]) expect(history[1].fromStatus).toBe(history[0].toStatus);
+  });
+
+  it("rejects a note over 500 characters (400)", async () => {
+    const { owner, applicationId } = await setupApplied();
+    const res = await request(app)
+      .patch(`/applications/${applicationId}/status`)
+      .set(auth(owner.token))
+      .send({ status: "REVIEWED", note: "a".repeat(501) });
+    expect(res.status).toBe(400);
+  });
+
   it("rejects an alumni who does not own the job (403)", async () => {
     const { applicationId } = await setupApplied();
     const { token } = await createUserAndLogin("ALUMNI");

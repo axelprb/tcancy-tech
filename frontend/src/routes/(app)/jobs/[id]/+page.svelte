@@ -40,6 +40,10 @@
 
     <!-- Plain text with line breaks kept; never {@html}, so posted text can't inject scripts. -->
     <p class="mt-8 whitespace-pre-line leading-relaxed">{job.description}</p>
+    {#if job.requirements}
+      <h2 class="mt-8 text-lg font-medium">Requirements</h2>
+      <p class="mt-2 whitespace-pre-line leading-relaxed">{job.requirements}</p>
+    {/if}
 
     <p class="mt-8 border-t border-line pt-4 text-sm text-muted">
       Posted by {job.owner.name} on {new Date(job.createdAt).toLocaleDateString("en-GB")}
@@ -52,7 +56,7 @@
       <Badge tone={applicationStatusTone[data.application.status]}>{applicationStatusLabel[data.application.status]}</Badge>
       <h2 class="mt-3 font-medium">You applied on {date(data.application.createdAt)}</h2>
       <p class="mt-1 text-sm text-muted">
-        You get an email when the status changes. See it in <a href="/me/applications" class="text-brand underline">My applications</a>.
+        You get an email when the status changes. <a href="/me/applications/{data.application.id}" class="text-brand underline">See the status history</a>.
       </p>
     {:else if !acceptsApplications}
       <p class="text-sm text-muted">This job is no longer accepting applications.</p>

@@ -24,8 +24,8 @@ export function verifyAccessToken(token: string): AccessClaims | null {
   }
 }
 
-// Refresh tokens are random strings, not JWTs: they are checked against the database anyway.
-export function newRefreshToken(): string {
+// Refresh and password reset tokens are random strings, not JWTs: they are checked against the database anyway.
+export function newToken(): string {
   return randomBytes(32).toString("base64url");
 }
 

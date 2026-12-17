@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { JobStatus, JobType, WorkMode, type Prisma } from "../generated/prisma/client";
+import { startOfToday } from "../lib/dates";
 import { HttpError, parse } from "../lib/errors";
 import { pageQuery, paginated, toSkipTake } from "../lib/pagination";
 import { prisma } from "../lib/prisma";
@@ -26,6 +27,7 @@ function toJob(job: JobWithRelations) {
     workMode: job.workMode,
     location: job.location,
     description: job.description,
+    requirements: job.requirements,
     // A DATE column comes back as midnight UTC; send just YYYY-MM-DD.
     deadline: job.deadline ? job.deadline.toISOString().slice(0, 10) : null,
     status: job.status,
@@ -43,6 +45,7 @@ const jobBody = z.object({
   workMode: z.enum(WorkMode),
   location: z.string().trim().max(150).nullish(),
   description: z.string().trim().min(1).max(5000),
+  requirements: z.string().trim().max(5000).nullish(),
   deadline: z.iso.date().nullish(),
   status: z.enum(JobStatus).default("OPEN"),
   skillIds: z.array(z.number().int().positive()).max(20).default([]),
@@ -85,6 +88,17 @@ async function findOwnJob(id: string, userId: string) {
   return job;
 }
 
+// A new deadline may not be in the past. `current` lets an old job be edited without touching its expired deadline.
+function checkDeadline(deadline: string | null | undefined, current: Date | null = null) {
+  if (!deadline) return;
+  const date = new Date(deadline);
+  if (date < startOfToday() && date.getTime() !== current?.getTime()) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Invalid input", [
+      { path: "deadline", message: "The deadline cannot be in the past" },
+    ]);
+  }
+}
+
 function jobData(body: z.infer<typeof jobBody>) {
   return {
     title: body.title,
@@ -93,6 +107,7 @@ function jobData(body: z.infer<typeof jobBody>) {
     workMode: body.workMode,
     location: body.location ?? null,
     description: body.description,
+    requirements: body.requirements || null,
     deadline: body.deadline ? new Date(body.deadline) : null,
     status: body.status,
   };
@@ -158,6 +173,7 @@ jobsRouter.get("/me/jobs", requireAuth, requireRole("ALUMNI"), async (req, res) 
 
 jobsRouter.post("/jobs", requireAuth, requireRole("ALUMNI"), async (req, res) => {
   const body = parse(jobBody, req.body);
+  checkDeadline(body.deadline);
 
   // The role is in the token, but verification can change at any time, so it is read fresh.
   const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
@@ -179,8 +195,9 @@ jobsRouter.post("/jobs", requireAuth, requireRole("ALUMNI"), async (req, res) =>
 
 jobsRouter.put("/jobs/:id", requireAuth, requireRole("ALUMNI"), async (req, res) => {
   const { id } = parse(idParams, req.params);
-  await findOwnJob(id, req.user!.id);
+  const current = await findOwnJob(id, req.user!.id);
   const body = parse(jobBody, req.body);
+  checkDeadline(body.deadline, current.deadline);
   const skillIds = await checkSkills(body.skillIds);
 
   const job = await prisma.job.update({

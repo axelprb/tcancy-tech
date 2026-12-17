@@ -48,14 +48,15 @@
   <ul class="space-y-3">
     {#each data.applications.items as app (app.id)}
       <li class="{cardClass} flex flex-wrap items-center gap-4 p-5">
-        <div class="min-w-0 flex-1">
-          <a href="/jobs/{app.job.id}" class="font-medium hover:text-brand">{app.job.title}</a>
+        <div class="min-w-0 flex-1 basis-48">
+          <a href="/me/applications/{app.id}" class="font-medium hover:text-brand">{app.job.title}</a>
           <p class="text-sm text-muted">
             {app.job.company} · Applied {date(app.createdAt)}{#if app.job.status === "CLOSED"} · Job closed{/if}
           </p>
         </div>
         <Badge tone={applicationStatusTone[app.status]}>{applicationStatusLabel[app.status]}</Badge>
         <div class="flex gap-2">
+          <Button variant="secondary" size="sm" href="/me/applications/{app.id}">Details</Button>
           <Button variant="secondary" size="sm" onclick={() => openFile(`/applications/${app.id}/cv`)}>View CV</Button>
           {#if app.status === "SUBMITTED"}
             <Button variant="ghost" size="sm" class="text-red-600" onclick={() => withdraw(app.id)}>Withdraw</Button>

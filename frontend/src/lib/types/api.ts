@@ -25,6 +25,7 @@ export type Job = {
   workMode: WorkMode;
   location: string | null;
   description: string;
+  requirements: string | null;
   deadline: string | null;
   status: "OPEN" | "CLOSED";
   createdAt: string;
@@ -45,6 +46,10 @@ export type Application = {
   updatedAt: string;
   job: { id: string; title: string; company: string; status: "OPEN" | "CLOSED" };
   applicant: { id: string; name: string; email: string };
+};
+
+export type ApplicationDetail = Application & {
+  history: { id: string; fromStatus: ApplicationStatus; toStatus: ApplicationStatus; note: string | null; createdAt: string }[];
 };
 
 export type AlumniEntry = User & { hasProof: boolean };

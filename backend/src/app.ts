@@ -11,6 +11,7 @@ import { authRouter } from "./routes/auth";
 import { jobsRouter } from "./routes/jobs";
 
 export const app = express();
+app.set("trust proxy", config.trustProxy);
 
 app.use(helmet());
 // Only our frontend may call the API from a browser; credentials lets the refresh cookie through.

@@ -6,16 +6,18 @@ import type { AlumniStatus, JobStatus, JobType, Role, WorkMode } from "../src/ge
 import { config } from "../src/config";
 import { outbox } from "../src/lib/mailer";
 import { prisma } from "../src/lib/prisma";
+import { resetRateLimits } from "../src/middleware/rate-limit";
 
 export const PASSWORD = "Password123";
 
-// Empties every table, the upload folder and the email outbox, so each test starts clean.
+// Empties every table, the upload folder, the email outbox and the rate limit counters, so each test starts clean.
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
     "TRUNCATE users, refresh_tokens, jobs, skills, job_skills, applications RESTART IDENTITY CASCADE",
   );
   fs.rmSync(config.uploadDir, { recursive: true, force: true });
   outbox.length = 0;
+  await resetRateLimits();
 }
 
 // Realistic file contents: real magic bytes at the start, padded to the requested size.

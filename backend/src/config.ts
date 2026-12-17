@@ -16,6 +16,7 @@ export const config = {
   cookieSecure: process.env.NODE_ENV === "production",
   accessTokenTtl: "15m",
   refreshTokenDays: 7,
+  passwordResetMinutes: 30,
 
   // Uploaded files live on local disk, outside any public folder; they are only served through checked routes.
   uploadDir: path.resolve(process.env.UPLOAD_DIR ?? "uploads"),

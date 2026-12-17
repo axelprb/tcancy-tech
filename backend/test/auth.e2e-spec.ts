@@ -288,6 +288,40 @@ describe("password reset", () => {
   });
 });
 
+describe("POST /auth/change-password", () => {
+  const change = (token: string, currentPassword: string, newPassword = "NewPass456") =>
+    request(app).post("/auth/change-password").set("Authorization", `Bearer ${token}`).send({ currentPassword, newPassword });
+
+  it("changes the password, logs out other devices and keeps this one (200)", async () => {
+    const { user, token, cookie } = await createUserAndLogin();
+
+    const res = await change(token, PASSWORD);
+
+    expect(res.status).toBe(200);
+    const mine = refreshCookie(res.headers["set-cookie"] as unknown as string[]);
+    expect((await request(app).post("/auth/refresh").set("Cookie", mine)).status).toBe(200);
+    expect((await request(app).post("/auth/login").send({ email: user.email, password: PASSWORD })).status).toBe(401);
+    await login(user.email, "NewPass456");
+    expect((await request(app).post("/auth/refresh").set("Cookie", refreshCookie(cookie))).status).toBe(401);
+  });
+
+  it("rejects a wrong current password (403) and blocks the 6th guess (429)", async () => {
+    const { token } = await createUserAndLogin();
+    for (let i = 0; i < 5; i++) {
+      const res = await change(token, "Wrong1234");
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("INVALID_PASSWORD");
+    }
+    expect((await change(token, PASSWORD)).status).toBe(429);
+  });
+
+  it("rejects a weak new password (400) and a request without a token (401)", async () => {
+    const { token } = await createUserAndLogin();
+    expect((await change(token, PASSWORD, "short")).status).toBe(400);
+    expect((await change("nope", PASSWORD)).status).toBe(401);
+  });
+});
+
 describe("POST /auth/logout", () => {
   it("revokes the refresh token so it cannot be used again (204)", async () => {
     const { cookie } = await createUserAndLogin();

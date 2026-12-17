@@ -14,7 +14,15 @@ export const applicationsRouter = Router();
 
 const applicationInclude = {
   job: { select: { id: true, title: true, company: true, status: true, ownerId: true } },
-  applicant: { select: { id: true, name: true, email: true } },
+  applicant: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      profile: { select: { classYear: true, phone: true } },
+      skills: { select: { skill: { select: { id: true, name: true } } }, orderBy: { skill: { name: "asc" } } },
+    },
+  },
 } satisfies Prisma.ApplicationInclude;
 
 type ApplicationWithRelations = Prisma.ApplicationGetPayload<{ include: typeof applicationInclude }>;
@@ -27,7 +35,15 @@ function toApplication(a: ApplicationWithRelations) {
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
     job: { id: a.job.id, title: a.job.title, company: a.job.company, status: a.job.status },
-    applicant: a.applicant,
+    // Phone, class year and skills only leave the server here: the applicant sees their own, the job owner their applicants'.
+    applicant: {
+      id: a.applicant.id,
+      name: a.applicant.name,
+      email: a.applicant.email,
+      classYear: a.applicant.profile?.classYear ?? null,
+      phone: a.applicant.profile?.phone ?? null,
+      skills: a.applicant.skills.map((s) => s.skill),
+    },
   };
 }
 

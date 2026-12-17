@@ -62,8 +62,39 @@ model User {
   passwordResetTokens PasswordResetToken[]
   jobs                Job[]
   applications        Application[]
+  profile             Profile?
+  skills              UserSkill[]
 
   @@map("users")
+}
+
+// Optional details about a user. Created the first time they save their profile.
+model Profile {
+  userId            String   @id
+  // The year they started studying (angkatan).
+  classYear         Int?
+  // Applicants only.
+  phone             String?
+  preferredType     JobType?
+  preferredLocation String?
+  // Alumni only.
+  company           String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model UserSkill {
+  userId  String
+  skillId Int
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([userId, skillId])
+  @@index([skillId])
+  @@map("user_skills")
 }
 
 model RefreshToken {
@@ -123,7 +154,8 @@ model Skill {
   id   Int    @id @default(autoincrement())
   name String @unique
 
-  jobs JobSkill[]
+  jobs  JobSkill[]
+  users UserSkill[]
 
   @@map("skills")
 }

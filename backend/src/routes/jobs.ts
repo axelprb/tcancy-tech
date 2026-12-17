@@ -5,6 +5,7 @@ import { startOfToday } from "../lib/dates";
 import { HttpError, parse } from "../lib/errors";
 import { pageQuery, paginated, toSkipTake } from "../lib/pagination";
 import { prisma } from "../lib/prisma";
+import { checkSkills } from "../lib/skills";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { removeFile } from "../middleware/upload";
 
@@ -69,16 +70,6 @@ const listQuery = z.object({
 const myJobsQuery = z.object({ status: z.enum(JobStatus).optional(), ...pageQuery });
 
 const idParams = z.object({ id: z.string() });
-
-// Rejects unknown skill ids with a clear 400 instead of a foreign-key error.
-async function checkSkills(skillIds: number[]) {
-  const unique = [...new Set(skillIds)];
-  const found = await prisma.skill.count({ where: { id: { in: unique } } });
-  if (found !== unique.length) {
-    throw new HttpError(400, "VALIDATION_ERROR", "Invalid input", [{ path: "skillIds", message: "Unknown skill id" }]);
-  }
-  return unique;
-}
 
 // Loads a job and checks the caller owns it: 404 if it does not exist, 403 if it belongs to someone else.
 async function findOwnJob(id: string, userId: string) {

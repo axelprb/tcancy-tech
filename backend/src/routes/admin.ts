@@ -53,12 +53,14 @@ adminRouter.get("/alumni", async (req, res) => {
 
   const [users, total] = await prisma.$transaction([
     // Oldest first, so the queue is handled in the order people asked.
-    prisma.user.findMany({ where, orderBy: [{ updatedAt: "asc" }, { id: "asc" }], ...toSkipTake(query) }),
+    prisma.user.findMany({ where, include: { profile: true }, orderBy: [{ updatedAt: "asc" }, { id: "asc" }], ...toSkipTake(query) }),
     prisma.user.count({ where }),
   ]);
   const items = users.map((u) => ({
     ...toPublicUser(u),
     hasProof: !!u.proofPath,
+    classYear: u.profile?.classYear ?? null,
+    company: u.profile?.company ?? null,
   }));
   res.json(paginated(items, total, query));
 });

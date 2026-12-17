@@ -10,6 +10,8 @@ function required(name: string): string {
 export const config = {
   jwtSecret: required("JWT_SECRET"),
   frontendOrigin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173",
+  // How many proxies sit in front of the API (Caddy + nginx = 2 in production). Needed to see the visitor's real IP.
+  trustProxy: Number(process.env.TRUST_PROXY ?? 0),
   // Secure cookies need HTTPS; on http://localhost the browser would drop them.
   cookieSecure: process.env.NODE_ENV === "production",
   accessTokenTtl: "15m",

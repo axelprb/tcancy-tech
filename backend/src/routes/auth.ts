@@ -7,6 +7,7 @@ import { prisma } from "../lib/prisma";
 import { hashToken, newRefreshToken, signAccessToken } from "../lib/tokens";
 import { toPublicUser } from "../lib/users";
 import { requireAuth } from "../middleware/auth";
+import { loginAccountLimit, loginIpLimit, registerLimit } from "../middleware/rate-limit";
 import type { User } from "../generated/prisma/client";
 
 export const authRouter = Router();
@@ -49,7 +50,7 @@ async function startSession(res: Response, user: User) {
   return { accessToken: signAccessToken(user), user: toPublicUser(user) };
 }
 
-authRouter.post("/register", async (req, res) => {
+authRouter.post("/register", registerLimit, async (req, res) => {
   const body = parse(registerSchema, req.body);
   const existing = await prisma.user.findUnique({ where: { email: body.email } });
   if (existing) throw new HttpError(409, "EMAIL_TAKEN", "Email is already registered");
@@ -65,7 +66,7 @@ authRouter.post("/register", async (req, res) => {
   res.status(201).json({ user: toPublicUser(user) });
 });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", loginIpLimit, loginAccountLimit, async (req, res) => {
   const body = parse(loginSchema, req.body);
   const user = await prisma.user.findUnique({ where: { email: body.email } });
   const ok = await argon2.verify(user?.passwordHash ?? (await dummyHash), body.password);

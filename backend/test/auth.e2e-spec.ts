@@ -51,6 +51,14 @@ describe("POST /auth/register", () => {
     expect(res.body.error.details.map((d: { path: string }) => d.path)).toContain(field);
   });
 
+  it("limits registrations from one IP (429)", async () => {
+    for (let i = 0; i < 20; i++) await request(app).post("/auth/register").send({});
+    const res = await request(app).post("/auth/register").send(valid);
+
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe("RATE_LIMITED");
+  });
+
   it("rejects a malformed JSON body (400)", async () => {
     const res = await request(app)
       .post("/auth/register")
@@ -83,6 +91,24 @@ describe("POST /auth/login", () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("INVALID_CREDENTIALS");
+  });
+
+  it("blocks the 6th wrong password for one account, but not other accounts (429)", async () => {
+    const [target, other] = [await createUser(), await createUser()];
+    const attempt = (email: string, password: string) => request(app).post("/auth/login").send({ email, password });
+
+    for (let i = 0; i < 5; i++) expect((await attempt(target.email, "Wrong1234")).status).toBe(401);
+
+    // Even the right password is refused now, and changing the letter case does not get around it.
+    const blocked = await attempt(target.email.toUpperCase(), PASSWORD);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe("RATE_LIMITED");
+    expect((await attempt(other.email, PASSWORD)).status).toBe(200);
+  });
+
+  it("does not count successful logins (200)", async () => {
+    const user = await createUser();
+    for (let i = 0; i < 7; i++) await login(user.email);
   });
 
   it("gives the same answer for an unknown email (401)", async () => {

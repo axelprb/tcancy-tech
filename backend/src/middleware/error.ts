@@ -31,6 +31,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(409).json({ error: { code: "CONFLICT", message: "Already exists" } });
     return;
   }
+  // The row changed or disappeared between reading and writing it, e.g. withdrawn while being reviewed.
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+    res.status(409).json({ error: { code: "CONFLICT", message: "This was just changed. Reload and try again" } });
+    return;
+  }
   console.error(err);
   res.status(500).json({ error: { code: "INTERNAL", message: "Something went wrong" } });
 }

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { ApplicationStatus, type Prisma } from "../generated/prisma/client";
+import { canMove } from "../lib/application-status";
 import { startOfToday } from "../lib/dates";
 import { HttpError, parse } from "../lib/errors";
 import { sendMail } from "../lib/mailer";
@@ -36,7 +37,11 @@ const listQuery = z.object({ status: z.enum(ApplicationStatus).optional(), ...pa
 // jobId answers "did I already apply to this job?" on the job page.
 const myListQuery = listQuery.extend({ jobId: z.string().optional() });
 // The applicant creates SUBMITTED; the job owner moves it forward.
-const statusBody = z.object({ status: z.enum(["REVIEWED", "ACCEPTED", "REJECTED"]) });
+const statusBody = z.object({
+  status: z.enum(["REVIEWED", "ACCEPTED", "REJECTED"]),
+  // Shown to the applicant in the timeline and in the email.
+  note: z.string().trim().max(500).optional(),
+});
 
 async function findApplication(id: string) {
   const application = await prisma.application.findUnique({ where: { id }, include: applicationInclude });
@@ -132,7 +137,12 @@ applicationsRouter.get("/applications/:id", requireAuth, async (req, res) => {
   const { id } = parse(idParams, req.params);
   const application = await findApplication(id);
   if (!canView(application, req.user!.id)) throw new HttpError(403, "FORBIDDEN", "Not your application");
-  res.json({ application: toApplication(application) });
+  const history = await prisma.applicationStatusHistory.findMany({
+    where: { applicationId: id },
+    select: { id: true, fromStatus: true, toStatus: true, note: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  });
+  res.json({ application: { ...toApplication(application), history } });
 });
 
 applicationsRouter.get("/applications/:id/cv", requireAuth, async (req, res) => {
@@ -154,9 +164,18 @@ applicationsRouter.patch("/applications/:id/status", requireAuth, requireRole("A
     return;
   }
 
+  if (!canMove(application.status, body.status)) {
+    throw new HttpError(409, "INVALID_TRANSITION", `Cannot change ${application.status} to ${body.status}`);
+  }
+
+  const note = body.note || null;
+  // The nested create runs in the same transaction. Matching on the old status means two changes at once cannot both win.
   const updated = await prisma.application.update({
-    where: { id },
-    data: { status: body.status },
+    where: { id, status: application.status },
+    data: {
+      status: body.status,
+      history: { create: { fromStatus: application.status, toStatus: body.status, note } },
+    },
     include: applicationInclude,
   });
 
@@ -168,7 +187,7 @@ applicationsRouter.patch("/applications/:id/status", requireAuth, requireRole("A
   await sendMail({
     to: updated.applicant.email,
     subject: `Update on your application for ${updated.job.title}`,
-    text: `Hi ${updated.applicant.name},\n\nYour application for "${updated.job.title}" at ${updated.job.company} ${message}.`,
+    text: `Hi ${updated.applicant.name},\n\nYour application for "${updated.job.title}" at ${updated.job.company} ${message}.${note ? `\n\nNote from the job owner:\n${note}` : ""}`,
   });
 
   res.json({ application: toApplication(updated) });

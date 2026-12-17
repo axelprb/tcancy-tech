@@ -46,17 +46,17 @@ enum ApplicationStatus {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  name         String
-  passwordHash String
-  role         Role     @default(APPLICANT)
+  id              String        @id @default(uuid())
+  email           String        @unique
+  name            String
+  passwordHash    String
+  role            Role          @default(APPLICANT)
   // Only for ALUMNI: null until they upload proof, then PENDING until an admin decides.
   alumniStatus    AlumniStatus?
   proofPath       String?
   rejectionReason String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   refreshTokens RefreshToken[]
   jobs          Job[]
@@ -81,19 +81,19 @@ model RefreshToken {
 }
 
 model Job {
-  id          String    @id @default(uuid())
-  ownerId     String
-  title       String
-  company     String
-  type        JobType
-  workMode    WorkMode
-  location    String?
+  id           String    @id @default(uuid())
+  ownerId      String
+  title        String
+  company      String
+  type         JobType
+  workMode     WorkMode
+  location     String?
   description  String
   requirements String?
-  deadline    DateTime? @db.Date
-  status      JobStatus @default(OPEN)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  deadline     DateTime? @db.Date
+  status       JobStatus @default(OPEN)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   skills       JobSkill[]
@@ -135,11 +135,27 @@ model Application {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  job       Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  applicant User @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  job       Job                        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicant User                       @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  history   ApplicationStatusHistory[]
 
   // One application per applicant per job.
   @@unique([jobId, applicantId])
   @@index([applicantId])
   @@map("applications")
+}
+
+// One row per status change. The start of the timeline is the application's own createdAt.
+model ApplicationStatusHistory {
+  id            String            @id @default(uuid())
+  applicationId String
+  fromStatus    ApplicationStatus
+  toStatus      ApplicationStatus
+  note          String?
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("application_status_history")
 }

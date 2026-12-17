@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
 import { prisma } from "../lib/prisma";
+import { removeFile } from "../lib/storage";
 import { toPublicUser } from "../lib/users";
 import { requireAuth, requireRole } from "../middleware/auth";
-import { removeFile, storedPath, uploadFile } from "../middleware/upload";
+import { uploadFile } from "../middleware/upload";
 
 export const alumniRouter = Router();
 
@@ -14,19 +15,19 @@ alumniRouter.post(
   requireRole("ALUMNI"),
   uploadFile("file", "proofs", ["pdf", "png", "jpg"]),
   async (req, res) => {
-    const file = req.file!;
+    const proofPath = req.fileKey!;
     const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
     if (me.alumniStatus === "VERIFIED") {
-      removeFile(storedPath(file));
+      await removeFile(proofPath);
       throw new HttpError(409, "ALREADY_VERIFIED", "Your account is already verified");
     }
 
     // A new upload replaces the old proof and starts a fresh review.
     const user = await prisma.user.update({
       where: { id: me.id },
-      data: { proofPath: storedPath(file), alumniStatus: "PENDING", rejectionReason: null },
+      data: { proofPath, alumniStatus: "PENDING", rejectionReason: null },
     });
-    removeFile(me.proofPath);
+    await removeFile(me.proofPath);
     res.status(201).json({ user: toPublicUser(user) });
   },
 );

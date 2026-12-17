@@ -8,7 +8,6 @@ import { pageQuery, paginated, toSkipTake } from "../lib/pagination";
 import { prisma } from "../lib/prisma";
 import { checkSkills } from "../lib/skills";
 import { requireAuth, requireRole } from "../middleware/auth";
-import { removeFile } from "../middleware/upload";
 
 export const jobsRouter = Router();
 
@@ -179,9 +178,7 @@ jobsRouter.put("/jobs/:id", requireAuth, requireRole("ALUMNI"), async (req, res)
 jobsRouter.delete("/jobs/:id", requireAuth, requireRole("ALUMNI"), async (req, res) => {
   const { id } = parse(idParams, req.params);
   await findOwnJob(id, req.user!.id);
-  // Applications and skill links are removed by ON DELETE CASCADE; their CV files have to be removed by hand.
-  const applications = await prisma.application.findMany({ where: { jobId: id }, select: { cvPath: true } });
+  // Applications and skill links are removed by ON DELETE CASCADE. The CVs stay: they belong to the applicants.
   await prisma.job.delete({ where: { id } });
-  applications.forEach((a) => removeFile(a.cvPath));
   res.json({ id, deleted: true });
 });

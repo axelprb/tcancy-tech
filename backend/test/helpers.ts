@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import argon2 from "argon2";
 import request from "supertest";
 import { app } from "../src/app";
@@ -29,6 +30,16 @@ export function fakePng(): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100)]);
 }
 
+export function fakeMp4(size = 1024): Buffer {
+  return Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(Math.max(0, size - 12), "v")]);
+}
+
+// Files currently stored in one folder of the local storage.
+export function storedFiles(folder: string): string[] {
+  const dir = path.join(config.uploadDir, folder);
+  return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+}
+
 let counter = 0;
 
 // Inserts a user straight into the database (faster than going through /auth/register).
@@ -47,6 +58,12 @@ export async function createUser(
       alumniStatus: data.alumniStatus !== undefined ? data.alumniStatus : role === "ALUMNI" ? "VERIFIED" : null,
     },
   });
+}
+
+// A document row without a real file behind it.
+export async function createDocument(userId: string, type: "CV" | "VIDEO" = "CV") {
+  counter += 1;
+  return prisma.document.create({ data: { userId, type, name: `file${counter}`, path: `test/${counter}` } });
 }
 
 export async function createSkills(...names: string[]) {

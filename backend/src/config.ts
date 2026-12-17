@@ -6,6 +6,14 @@ function required(name: string): string {
   return value;
 }
 
+// Cloudflare R2 is optional, but half a configuration is a mistake: stop instead of quietly using the local disk.
+function r2Config() {
+  const names = ["R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"];
+  if (!names.some((name) => process.env[name])) return null;
+  const [endpoint, accessKeyId, secretAccessKey, bucket] = names.map(required);
+  return { endpoint, accessKeyId, secretAccessKey, bucket };
+}
+
 // Read once at startup, so a missing secret stops the server instead of failing on the first login.
 export const config = {
   jwtSecret: required("JWT_SECRET"),
@@ -18,9 +26,10 @@ export const config = {
   refreshTokenDays: 7,
   passwordResetMinutes: 30,
 
-  // Uploaded files live on local disk, outside any public folder; they are only served through checked routes.
+  // Uploads are received in this folder first. Without R2 they also stay here, outside any public folder.
   uploadDir: path.resolve(process.env.UPLOAD_DIR ?? "uploads"),
-  maxUploadBytes: 2 * 1024 * 1024,
+  r2: r2Config(),
+  fileLinkSeconds: 10 * 60,
 
   // No SMTP_HOST means emails are not sent but kept in memory (used by tests).
   smtp: {

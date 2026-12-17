@@ -33,3 +33,17 @@ export function newToken(): string {
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
+
+// Access to one stored file for a few minutes. It has no subject, so it can never pass as an access token.
+export function signFileToken(key: string): string {
+  return jwt.sign({ file: key }, config.jwtSecret, { expiresIn: config.fileLinkSeconds, algorithm: "HS256" });
+}
+
+export function verifyFileToken(token: string): string | null {
+  try {
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+    return typeof payload !== "string" && typeof payload.file === "string" ? payload.file : null;
+  } catch {
+    return null;
+  }
+}

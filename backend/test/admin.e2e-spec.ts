@@ -5,7 +5,7 @@ import { app } from "../src/app";
 import { config } from "../src/config";
 import { outbox } from "../src/lib/mailer";
 import { prisma } from "../src/lib/prisma";
-import { createUser, createUserAndLogin, fakePdf, fakePng, resetDb } from "./helpers";
+import { createUser, createUserAndLogin, fakePdf, fakePng, resetDb, storedFiles } from "./helpers";
 
 beforeEach(resetDb);
 afterAll(() => prisma.$disconnect());
@@ -98,7 +98,7 @@ describe("POST /alumni/proof (file upload)", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("INVALID_FILE_TYPE");
-    expect(fs.readdirSync(path.join(config.uploadDir, "proofs"))).toHaveLength(0);
+    expect([...storedFiles("proofs"), ...storedFiles("tmp")]).toHaveLength(0);
   });
 
   it("rejects a file larger than 2 MB (413)", async () => {
@@ -127,7 +127,7 @@ describe("POST /alumni/proof (file upload)", () => {
       .attach("file", fakePdf(), { filename: "a.pdf", contentType: "application/pdf" });
 
     expect(res.status).toBe(409);
-    expect(fs.readdirSync(path.join(config.uploadDir, "proofs"))).toHaveLength(0);
+    expect([...storedFiles("proofs"), ...storedFiles("tmp")]).toHaveLength(0);
   });
 });
 

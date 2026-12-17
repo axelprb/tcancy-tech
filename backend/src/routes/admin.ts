@@ -5,9 +5,9 @@ import { HttpError, parse } from "../lib/errors";
 import { sendMail } from "../lib/mailer";
 import { pageQuery, paginated, toSkipTake } from "../lib/pagination";
 import { prisma } from "../lib/prisma";
+import { sendFile } from "../lib/storage";
 import { toPublicUser } from "../lib/users";
 import { requireAuth, requireRole } from "../middleware/auth";
-import { absolutePath } from "../middleware/upload";
 
 export const adminRouter = Router();
 
@@ -69,7 +69,7 @@ adminRouter.get("/alumni/:id/proof", async (req, res) => {
   const { id } = parse(idParams, req.params);
   const user = await findAlumni(id);
   if (!user.proofPath) throw new HttpError(404, "NOT_FOUND", "This alumni has not uploaded proof");
-  res.sendFile(absolutePath(user.proofPath));
+  await sendFile(res, user.proofPath);
 });
 
 adminRouter.patch("/alumni/:id", async (req, res) => {

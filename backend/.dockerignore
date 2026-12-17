@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+uploads
+.env
+src/generated
+test
+jest.config.js
+.agents
+.claude
+.windsurf
+skills-lock.json

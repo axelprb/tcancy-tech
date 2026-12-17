@@ -11,6 +11,7 @@ export type User = {
   name: string;
   role: Role;
   alumniStatus: AlumniStatus | null;
+  rejectionReason: string | null;
   createdAt: string;
 };
 
@@ -46,4 +47,4 @@ export type Application = {
   applicant: { id: string; name: string; email: string };
 };
 
-export type AlumniEntry = User & { hasProof: boolean; rejectionReason: string | null };
+export type AlumniEntry = User & { hasProof: boolean };

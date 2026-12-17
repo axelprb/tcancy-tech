@@ -34,7 +34,7 @@
   }
 </script>
 
-<section class="section" id="signup" style="--hm: 2" aria-labelledby="signup-h">
+<section class="section" id="signup" aria-labelledby="signup-h">
   <div class="wrap">
     <div class="grid grid--top">
       <div class="span-5 stack-4">

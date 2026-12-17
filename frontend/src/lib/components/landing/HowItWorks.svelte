@@ -1,5 +1,5 @@
 <!-- Three open cards, one per account type, each with a piece of TCancy's own UI in its panel. -->
-<section class="section" id="how" style="--hm: 2" aria-labelledby="how-h">
+<section class="section" id="how" aria-labelledby="how-h">
   <div class="wrap">
     <div class="section-head">
       <h2 id="how-h">How it works. <span class="muted">Three accounts, one shared board.</span></h2>

@@ -84,6 +84,14 @@
 </div>
 
 <style>
+  /* The kit makes every section at least one screen tall, which left half-empty screens; here the content sets the height. */
+  main > :global(.section:not(.hero)) {
+    height: auto;
+    min-height: 0;
+    padding-block: clamp(56px, 6vw, 88px);
+    scroll-margin-top: calc(var(--nav) - 24px); /* a menu link must not put the heading under the fixed nav */
+  }
+
   /* Picks up where the portal's exit stops: same ground colour, then the page fades in and zooms out to its size.
      The nav only fades: it is position: fixed. */
   .enter :global(> header) { animation: fade-in 0.7s ease-out backwards; }

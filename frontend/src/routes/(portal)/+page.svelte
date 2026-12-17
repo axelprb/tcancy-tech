@@ -6,13 +6,21 @@
 
   const letters = [..."TCancy"];
   let leaving = $state(false);
+  let slot: HTMLElement;
 
   // /home loads its own design kit, so it is opened as a fresh page once the exit has played.
   function start() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return location.assign("/home");
+    // The logo sits beside the text, so the zoom also has to carry it to the middle of the screen.
+    const box = slot.getBoundingClientRect();
+    slot.style.setProperty("--dx", `${innerWidth / 2 - (box.left + box.width / 2)}px`);
+    slot.style.setProperty("--dy", `${innerHeight / 2 - (box.top + box.height / 2)}px`);
     leaving = true;
   }
 </script>
+
+<!-- Browser Back can restore this page exactly as it was left, i.e. with the exit finished. -->
+<svelte:window onpageshow={(event) => event.persisted && (leaving = false)} />
 
 <svelte:head>
   <title>TCancy: jobs from HMTC ITS alumni</title>
@@ -65,6 +73,7 @@
     <!-- The slot only reserves the logo's place. The canvas is 3x the slot and sits behind the text (-z-10),
          so the glow fades out on the page ground instead of stopping at a box edge. -->
     <div
+      bind:this={slot}
       class="relative order-1 aspect-square w-[min(70vw,280px)] justify-self-center md:order-2 md:w-[min(30vw,380px)]"
       role="img"
       aria-label="HMTC ITS Informatics logo"
@@ -75,8 +84,8 @@
     </div>
   </div>
 
-  <!-- The exit: a panel in the landing page's ground colour wipes up, then /home opens on the same colour. -->
-  <div class="wipe" aria-hidden="true" onanimationend={() => location.assign("/home")}></div>
+  <!-- End of the exit: the screen fades to the landing page's ground colour, then /home opens on the same colour. -->
+  <div class="veil" aria-hidden="true" onanimationend={() => location.assign("/home")}></div>
 </main>
 
 <style>
@@ -94,12 +103,11 @@
   .fade { animation: fade-up 0.9s var(--ease) both; animation-delay: var(--d); }
   .card-in { animation: card-in 1.4s var(--ease) 400ms both; }
 
-  /* Exit (after Get Started): letters lift away, the card drops back, the wipe covers the screen. */
-  .leaving .letter { animation: leave 0.5s cubic-bezier(0.6, 0, 0.8, 0.2) both; animation-delay: calc(var(--i) * 40ms); }
-  .leaving .fade { animation: fade-out 0.4s ease-in both; }
-  .leaving .card-in { animation: card-out 0.7s cubic-bezier(0.6, 0, 0.8, 0.2) both; }
-  .wipe { position: fixed; inset: 0; z-index: 20; background: #f5f8fc; transform: translateY(100%); pointer-events: none; }
-  .leaving .wipe { animation: wipe 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.35s forwards; }
+  /* Exit (after Get Started): the text fades out, then the view zooms into the mark until the veil covers it. */
+  .leaving .letter, .leaving .fade { animation: fade-out 0.45s ease-out both; }
+  .leaving .card-in { animation: zoom-in 1.1s cubic-bezier(0.7, 0, 0.84, 0) 0.25s both; }
+  .veil { position: fixed; inset: 0; z-index: 20; background: #f5f8fc; opacity: 0; pointer-events: none; }
+  .leaving .veil { animation: veil 0.45s ease-in 0.95s forwards; }
 
   @keyframes rise { from { transform: translateY(160%); } to { transform: none; } }
   @keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
@@ -107,10 +115,9 @@
     from { opacity: 0; transform: scale(0.92); }
     to { opacity: 1; transform: none; }
   }
-  @keyframes leave { to { opacity: 0; transform: translateY(-40%); } }
-  @keyframes fade-out { to { opacity: 0; transform: translateY(-12px); } }
-  @keyframes card-out { to { opacity: 0; transform: scale(1.08); filter: blur(6px); } }
-  @keyframes wipe { to { transform: none; } }
+  @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes zoom-in { from { transform: none; } to { transform: translate(var(--dx), var(--dy)) scale(9); } }
+  @keyframes veil { to { opacity: 1; } }
 
   @media (prefers-reduced-motion: reduce) {
     .letter, .fade, .card-in { animation: none; }

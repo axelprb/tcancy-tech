@@ -9,7 +9,7 @@
   ];
 </script>
 
-<section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+<section class="hero hero--centred" aria-labelledby="hero-h">
   <div class="wrap">
     <div class="hero-text">
       <div class="hero__c">

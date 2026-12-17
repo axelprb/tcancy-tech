@@ -73,6 +73,11 @@
           <div class="min-w-0 flex-1">
             <p class="font-medium">{person.name}</p>
             <p class="truncate text-sm text-muted">{person.email} · Joined {date(person.createdAt)}</p>
+            {#if person.company || person.classYear}
+              <p class="text-sm text-muted">
+                {[person.company, person.classYear && `Class of ${person.classYear}`].filter(Boolean).join(" · ")}
+              </p>
+            {/if}
           </div>
           {#if person.alumniStatus}
             <Badge tone={tone[person.alumniStatus]}>{person.alumniStatus === "PENDING" ? "Waiting" : person.alumniStatus === "VERIFIED" ? "Verified" : "Rejected"}</Badge>

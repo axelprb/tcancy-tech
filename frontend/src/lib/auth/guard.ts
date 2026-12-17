@@ -4,7 +4,8 @@ import { error, redirect } from "@sveltejs/kit";
 import { auth } from "../state/auth.svelte.ts";
 import type { Role } from "../types/api.ts";
 
-export function guard(url: URL, role: Role) {
+// No roles means any logged-in user.
+export function guard(url: URL, ...roles: Role[]) {
   if (!auth.user) redirect(307, `/login?redirect=${encodeURIComponent(url.pathname + url.search)}`);
-  if (auth.user.role !== role) error(403, "This page is not available for your account type.");
+  if (roles.length && !roles.includes(auth.user.role)) error(403, "This page is not available for your account type.");
 }

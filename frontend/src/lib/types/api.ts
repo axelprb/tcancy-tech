@@ -45,11 +45,21 @@ export type Application = {
   createdAt: string;
   updatedAt: string;
   job: { id: string; title: string; company: string; status: "OPEN" | "CLOSED" };
-  applicant: { id: string; name: string; email: string };
+  applicant: { id: string; name: string; email: string; classYear: number | null; phone: string | null; skills: Skill[] };
 };
 
 export type ApplicationDetail = Application & {
   history: { id: string; fromStatus: ApplicationStatus; toStatus: ApplicationStatus; note: string | null; createdAt: string }[];
 };
 
-export type AlumniEntry = User & { hasProof: boolean };
+export type AlumniEntry = User & { hasProof: boolean; classYear: number | null; company: string | null };
+
+export type Profile = {
+  name: string;
+  classYear: number | null;
+  phone: string | null;
+  company: string | null;
+  preferredType: JobType | null;
+  preferredLocation: string | null;
+  skills: Skill[];
+};

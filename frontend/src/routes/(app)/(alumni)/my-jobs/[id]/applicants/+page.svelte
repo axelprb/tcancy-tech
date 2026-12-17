@@ -51,6 +51,13 @@
           <Badge tone={applicationStatusTone[app.status]}>{applicationStatusLabel[app.status]}</Badge>
           <Button variant="secondary" size="sm" onclick={() => openFile(`/applications/${app.id}/cv`)}>Open CV</Button>
         </div>
+        {#if app.applicant.classYear || app.applicant.phone || app.applicant.skills.length}
+          <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
+            {#if app.applicant.classYear}<span>Class of {app.applicant.classYear}</span>{/if}
+            {#if app.applicant.phone}<a href="tel:{app.applicant.phone}" class="hover:text-brand">{app.applicant.phone}</a>{/if}
+            {#each app.applicant.skills as skill (skill.id)}<Badge>{skill.name}</Badge>{/each}
+          </div>
+        {/if}
         {#if app.coverNote}
           <p class="mt-4 border-t border-line pt-4 text-sm whitespace-pre-line text-ink/80">{app.coverNote}</p>
         {/if}

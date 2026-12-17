@@ -40,9 +40,7 @@ function addScript(src: string, module = true) {
 export async function loadKit(attrs: Record<string, string>, tokens: string) {
   const html = document.documentElement;
   for (const [k, v] of Object.entries(attrs)) html.setAttribute(k, v);
-  // The hero's entrance: its words wait for motion.js, and show anyway after 700ms.
-  html.classList.add("m-enter", "mo-js");
-  setTimeout(() => html.classList.add("m-enter-done"), 700);
+  html.classList.add("mo-js");
   setTimeout(() => html.classList.add("mo-safe"), 2500);
 
   // Page tokens go after the kit's sheets (layout.css resets some of them).
@@ -62,5 +60,5 @@ export function unloadKit(attrs: string[]) {
   document.querySelectorAll("[data-kit]").forEach((el) => el.remove());
   const html = document.documentElement;
   for (const k of attrs) html.removeAttribute(k);
-  html.classList.remove("m-enter", "m-enter-done", "mo-js", "mo-safe");
+  html.classList.remove("mo-js", "mo-safe");
 }

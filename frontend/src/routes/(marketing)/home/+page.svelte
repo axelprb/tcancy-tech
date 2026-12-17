@@ -20,6 +20,7 @@
 
   let { data }: PageProps = $props();
   let ready = $state(false);
+  let originY = $state(0);
 
   const attrs = {
     "data-type": "software",
@@ -45,6 +46,8 @@
 
   onMount(async () => {
     await loadKit(attrs, tokens);
+    // Zoom around the middle of the visible part, also when a reload restores a scrolled position.
+    originY = scrollY + innerHeight / 2;
     ready = true;
     await startKit();
   });
@@ -68,7 +71,7 @@
 </svelte:head>
 
 <!-- Hidden until the kit's stylesheets are in, so the page never flashes unstyled. -->
-<div style:visibility={ready ? "visible" : "hidden"} style="display: contents">
+<div class:enter={ready} style:visibility={ready ? "visible" : "hidden"} style:--origin-y="{originY}px" style="display: contents">
   <LandingNav />
   <main id="top">
     <Hero />
@@ -79,3 +82,19 @@
   </main>
   <Closing />
 </div>
+
+<style>
+  /* Picks up where the portal's exit stops: same ground colour, then the page fades in and zooms out to its size.
+     The nav only fades: it is position: fixed. */
+  .enter :global(> header) { animation: fade-in 0.7s ease-out backwards; }
+  .enter main {
+    transform-origin: 50% var(--origin-y);
+    animation: fade-in 0.7s ease-out backwards, zoom-out 1.3s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+  }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes zoom-out { from { transform: scale(1.3); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .enter :global(> header), .enter main { animation: none; }
+  }
+</style>

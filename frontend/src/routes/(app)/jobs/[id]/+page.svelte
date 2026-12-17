@@ -71,7 +71,7 @@
       <p class="text-sm text-muted">Only job seeker accounts can apply.</p>
     {:else}
       <h2 class="mb-4 font-medium">Apply for this job</h2>
-      <ApplyForm jobId={job.id} onApplied={() => invalidate("app:job")} />
+      <ApplyForm jobId={job.id} documents={data.documents} onApplied={() => invalidate("app:job")} />
     {/if}
   </aside>
 </div>

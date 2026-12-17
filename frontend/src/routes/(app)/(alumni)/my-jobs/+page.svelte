@@ -46,7 +46,7 @@
     );
 
   const remove = (job: MyJob) =>
-    confirm(`Delete "${job.title}"? Its ${job.applicationCount} application(s) and CVs are deleted too.`) &&
+    confirm(`Delete "${job.title}"? Its ${job.applicationCount} application(s) are deleted too.`) &&
     run(() => api(`/jobs/${job.id}`, { method: "DELETE" }));
 </script>
 

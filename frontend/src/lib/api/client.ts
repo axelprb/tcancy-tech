@@ -85,3 +85,8 @@ export async function openFile(path: string) {
   window.open(url, "_blank");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+// For endpoints that answer { url }, a link that works for a few minutes without the bearer header.
+export async function openLink(path: string) {
+  window.open((await api<{ url: string }>(path)).url, "_blank");
+}

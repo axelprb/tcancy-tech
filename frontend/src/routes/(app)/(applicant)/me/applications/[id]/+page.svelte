@@ -1,5 +1,6 @@
 <script lang="ts">
   import { openFile } from "#lib/api/client.ts";
+  import VideoButton from "#lib/components/documents/VideoButton.svelte";
   import Badge from "#lib/components/ui/Badge.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import { cardClass } from "#lib/components/ui/styles.ts";
@@ -23,9 +24,10 @@
     <h1 class="text-3xl font-medium tracking-tight">{app.job.title}</h1>
     <p class="mt-1 text-muted">{app.job.company}{#if app.job.status === "CLOSED"} · Job closed{/if}</p>
   </div>
-  <div class="flex gap-2">
+  <div class="flex flex-wrap gap-2">
     <Button variant="secondary" size="sm" href="/jobs/{app.job.id}">View job</Button>
     <Button variant="secondary" size="sm" onclick={() => openFile(`/applications/${app.id}/cv`)}>View CV</Button>
+    {#if app.hasVideo}<VideoButton path="/applications/{app.id}/video" title="Your introduction video" />{/if}
   </div>
 </div>
 

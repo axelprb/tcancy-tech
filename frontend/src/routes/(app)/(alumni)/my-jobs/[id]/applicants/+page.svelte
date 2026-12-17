@@ -2,6 +2,7 @@
   import { invalidate } from "$app/navigation";
   import { openFile } from "#lib/api/client.ts";
   import StatusForm from "#lib/components/applications/StatusForm.svelte";
+  import VideoButton from "#lib/components/documents/VideoButton.svelte";
   import Badge from "#lib/components/ui/Badge.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Pagination from "#lib/components/ui/Pagination.svelte";
@@ -50,6 +51,7 @@
           </div>
           <Badge tone={applicationStatusTone[app.status]}>{applicationStatusLabel[app.status]}</Badge>
           <Button variant="secondary" size="sm" onclick={() => openFile(`/applications/${app.id}/cv`)}>Open CV</Button>
+          {#if app.hasVideo}<VideoButton path="/applications/{app.id}/video" title="Video from {app.applicant.name}" />{/if}
         </div>
         {#if app.applicant.classYear || app.applicant.phone || app.applicant.skills.length}
           <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">

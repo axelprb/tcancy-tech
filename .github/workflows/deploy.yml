@@ -1,0 +1,72 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]   # hanya terjadi lewat merge PR, karena main dikunci ruleset
+  workflow_dispatch:   # tombol "Run workflow" untuk deploy ulang manual
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: api
+            dir: backend
+          - name: web
+            dir: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.dir }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/tcancy-${{ matrix.name }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/tcancy-${{ matrix.name }}:latest
+          # menautkan image ke repo, supaya GITHUB_TOKEN boleh pull-nya
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Copy compose file
+        run: scp docker-compose.prod.yml ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:~/tcancy/
+      - name: Pull and restart
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # token lewat stdin, supaya tidak terlihat di daftar proses VM
+          echo "$TOKEN" | ssh "$TARGET" "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
+          ssh "$TARGET" "cd ~/tcancy \
+            && export IMAGE_TAG=${{ github.sha }} \
+            && docker compose -f docker-compose.prod.yml --env-file .env.prod pull api web \
+            && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --no-build --remove-orphans --wait \
+            && docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm api pnpm db:seed; \
+            status=\$?; docker logout ghcr.io; docker image prune -f; exit \$status"

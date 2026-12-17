@@ -63,8 +63,8 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   // SvelteKit runs page loads in parallel with the root layout's session restore: wait for it so the token is set.
   if (refreshing && path !== "/auth/refresh") await refreshing;
   let res = await send(path, opts);
-  // Access token lasts 15 minutes: refresh once and retry. /auth/* calls handle 401 themselves.
-  if (res.status === 401 && auth.token && !path.startsWith("/auth/") && (await refreshSession())) {
+  // Access token lasts 15 minutes: refresh once and retry. A 401 from login just means a wrong password.
+  if (res.status === 401 && auth.token && path !== "/auth/login" && (await refreshSession())) {
     res = await send(path, opts);
   }
   if (res.status === 204) return undefined as T;

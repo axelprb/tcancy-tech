@@ -8,6 +8,7 @@ export function toPublicUser(user: User) {
     name: user.name,
     role: user.role,
     alumniStatus: user.alumniStatus,
+    rejectionReason: user.rejectionReason,
     createdAt: user.createdAt,
   };
 }

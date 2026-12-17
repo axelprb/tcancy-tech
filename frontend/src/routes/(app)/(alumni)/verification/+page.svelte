@@ -64,7 +64,10 @@
       {:else if status === "REJECTED"}
         <Badge tone="red">Not accepted</Badge>
         <h2 class="mt-3 text-xl font-medium">Your last proof was not accepted</h2>
-        <p class="mt-1 text-muted">The reason is in the email we sent you. Upload a clearer or different proof below.</p>
+        {#if auth.user?.rejectionReason}
+          <p class="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">Reason: {auth.user.rejectionReason}</p>
+        {/if}
+        <p class="mt-3 text-muted">Upload a clearer or different proof below.</p>
       {:else}
         <h2 class="text-xl font-medium">Upload your proof</h2>
         <p class="mt-1 text-muted">The admin checks it by hand, usually within a few days.</p>

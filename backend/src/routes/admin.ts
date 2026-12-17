@@ -59,7 +59,6 @@ adminRouter.get("/alumni", async (req, res) => {
   const items = users.map((u) => ({
     ...toPublicUser(u),
     hasProof: !!u.proofPath,
-    rejectionReason: u.rejectionReason,
   }));
   res.json(paginated(items, total, query));
 });

@@ -189,6 +189,8 @@ describe("PATCH /admin/alumni/:id", () => {
     const saved = await prisma.user.findUniqueOrThrow({ where: { id: alumni.id } });
     expect(saved).toMatchObject({ alumniStatus: "REJECTED", rejectionReason: "Photo is unreadable" });
     expect(outbox[0].text).toContain("Photo is unreadable");
+    // The alumni sees the reason on the verification page too.
+    expect(res.body.user.rejectionReason).toBe("Photo is unreadable");
   });
 
   it("requires a reason when rejecting (400)", async () => {

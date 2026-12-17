@@ -40,6 +40,7 @@
     <Field label="Password">
       <input class={inputClass} type="password" bind:value={password} required autocomplete="current-password" />
     </Field>
+    <a href="/forgot-password" class="block w-fit text-sm font-medium text-brand hover:underline">Forgot password?</a>
     {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
     <Button type="submit" block disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
   </form>

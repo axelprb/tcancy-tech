@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+uploads/
+.env
+.env.*
+!.env.*.example
+ui_references/
+backend/.agents/
+backend/.claude/
+backend/.windsurf/
+backend/skills-lock.json
+
+*.md

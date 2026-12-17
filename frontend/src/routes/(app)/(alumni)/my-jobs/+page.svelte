@@ -37,6 +37,7 @@
           workMode: job.workMode,
           location: job.location,
           description: job.description,
+          requirements: job.requirements,
           deadline: job.deadline,
           status: job.status === "OPEN" ? "CLOSED" : "OPEN",
           skillIds: job.skills.map((s) => s.id),

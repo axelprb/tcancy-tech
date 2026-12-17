@@ -63,3 +63,11 @@ export type Profile = {
   preferredLocation: string | null;
   skills: Skill[];
 };
+
+export type MatchedJob = Job & { matchedSkills: Skill[] };
+
+export type AlumniStats = {
+  jobs: Record<Job["status"], number>;
+  applications: Record<ApplicationStatus, number>;
+  newApplications: number;
+};

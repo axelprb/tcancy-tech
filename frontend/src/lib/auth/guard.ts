@@ -9,3 +9,6 @@ export function guard(url: URL, ...roles: Role[]) {
   if (!auth.user) redirect(307, `/login?redirect=${encodeURIComponent(url.pathname + url.search)}`);
   if (roles.length && !roles.includes(auth.user.role)) error(403, "This page is not available for your account type.");
 }
+
+// Where each role lands after logging in.
+export const homeFor = (role: Role) => (role === "ADMIN" ? "/admin/alumni" : "/dashboard");

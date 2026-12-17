@@ -1,12 +1,16 @@
 <!-- One job as a linked card. Used on /jobs and on the landing page, so it avoids the kit's class names
      (grid, group, card, badge, pill, link) and headings; the whole card is one link named by the title. -->
 <script lang="ts">
-  import type { Job } from "../../types/api.ts";
+  import type { Job, Skill } from "../../types/api.ts";
   import { initials, jobTypeLabel, timeAgo, workModeLabel } from "../../utils/format.ts";
   import { skillIcon } from "../../utils/skill-icons.ts";
   import Badge from "../ui/Badge.svelte";
 
-  let { job, reload = false, class: className = "" }: { job: Job; reload?: boolean; class?: string } = $props();
+  // `matched`: the viewer's own skills that this job asks for; they come first and stand out.
+  type Props = { job: Job; matched?: Skill[]; reload?: boolean; class?: string };
+  let { job, matched = [], reload = false, class: className = "" }: Props = $props();
+  const matchedIds = $derived(new Set(matched.map((s) => s.id)));
+  const skills = $derived([...matched, ...job.skills.filter((s) => !matchedIds.has(s.id))]);
 
   // A steady colour per company, so the initials tile reads like a logo.
   const tints = ["bg-[#1a6fd1]", "bg-[#0f766e]", "bg-[#2f7d4f]", "bg-[#c2410c]", "bg-[#be185d]", "bg-[#334155]", "bg-[#0e7490]", "bg-[#a16207]"];
@@ -44,16 +48,19 @@
     </span>
   </div>
 
-  {#if job.skills.length}
+  {#if skills.length}
     <div class="mt-4 flex flex-wrap gap-1.5">
-      {#each job.skills.slice(0, 4) as skill (skill.id)}
+      {#each skills.slice(0, 4) as skill (skill.id)}
         {@const icon = skillIcon(skill.name)}
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas py-1 pr-2.5 pl-1.5 text-xs">
+        <span class="inline-flex items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1.5 text-xs {matchedIds.has(skill.id) ? 'border-brand bg-brand-soft font-medium text-brand' : 'border-line bg-canvas'}">
           {#if icon}<img src={icon} alt="" width="20" height="20" class="size-5 object-contain" />{/if}{skill.name}
         </span>
       {/each}
-      {#if job.skills.length > 4}<span class="px-1 py-1 text-xs text-muted">+{job.skills.length - 4}</span>{/if}
+      {#if skills.length > 4}<span class="px-1 py-1 text-xs text-muted">+{skills.length - 4}</span>{/if}
     </div>
+  {/if}
+  {#if matched.length}
+    <p class="mt-3 text-xs font-medium text-brand">Matches {matched.length} of your skills</p>
   {/if}
 
   <div class="min-h-5 flex-1"></div>

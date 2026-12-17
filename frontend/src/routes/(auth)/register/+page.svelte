@@ -32,7 +32,7 @@
     try {
       await register(form);
       // New alumni must upload proof before they can post jobs.
-      goto(form.role === "ALUMNI" ? "/verification" : "/jobs");
+      goto(form.role === "ALUMNI" ? "/verification" : "/dashboard");
     } catch (err) {
       errors = fieldErrors(err);
       error = Object.keys(errors).length ? "" : err instanceof Error ? err.message : "Sign up failed";

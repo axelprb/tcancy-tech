@@ -23,7 +23,7 @@
     try {
       await register({ ...form, role });
       // The app pages use their own styles, so open them as a fresh page.
-      location.href = role === "ALUMNI" ? "/verification" : "/jobs";
+      location.href = role === "ALUMNI" ? "/verification" : "/dashboard";
     } catch (err) {
       errors = fieldErrors(err);
       const n = Object.keys(errors).length;

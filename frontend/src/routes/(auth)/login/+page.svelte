@@ -1,10 +1,11 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { homeFor } from "#lib/auth/guard.ts";
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
-  import { login } from "#lib/state/auth.svelte.ts";
+  import { auth, login } from "#lib/state/auth.svelte.ts";
 
   let email = $state("");
   let password = $state("");
@@ -19,7 +20,7 @@
       await login(email, password);
       // Only same-site paths, so ?redirect= can't send users to another website.
       const target = page.url.searchParams.get("redirect");
-      goto(target?.startsWith("/") && !target.startsWith("//") ? target : "/jobs");
+      goto(target?.startsWith("/") && !target.startsWith("//") ? target : homeFor(auth.user!.role));
     } catch (err) {
       error = err instanceof Error ? err.message : "Login failed";
     } finally {

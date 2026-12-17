@@ -48,3 +48,8 @@
     </div>
   </div>
 </footer>
+
+<style>
+  /* As tall as its content, like the sections above it (home/+page.svelte). */
+  footer.closing { height: auto; min-height: 0; padding-block: clamp(56px, 6vw, 88px) var(--s-7); }
+</style>

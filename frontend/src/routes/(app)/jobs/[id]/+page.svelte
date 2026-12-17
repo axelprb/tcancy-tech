@@ -40,6 +40,10 @@
 
     <!-- Plain text with line breaks kept; never {@html}, so posted text can't inject scripts. -->
     <p class="mt-8 whitespace-pre-line leading-relaxed">{job.description}</p>
+    {#if job.requirements}
+      <h2 class="mt-8 text-lg font-medium">Requirements</h2>
+      <p class="mt-2 whitespace-pre-line leading-relaxed">{job.requirements}</p>
+    {/if}
 
     <p class="mt-8 border-t border-line pt-4 text-sm text-muted">
       Posted by {job.owner.name} on {new Date(job.createdAt).toLocaleDateString("en-GB")}

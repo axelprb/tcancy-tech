@@ -16,7 +16,8 @@ function validJob(skillIds: number[] = []) {
     workMode: "HYBRID",
     location: "Jakarta",
     description: "Build UI with Svelte",
-    deadline: "2027-01-31",
+    requirements: "Knows HTML and CSS",
+    deadline: "2099-01-31",
     skillIds,
   };
 }
@@ -43,7 +44,8 @@ describe("POST /jobs", () => {
     expect(res.body.job).toMatchObject({
       title: "Frontend Intern",
       type: "INTERNSHIP",
-      deadline: "2027-01-31",
+      requirements: "Knows HTML and CSS",
+      deadline: "2099-01-31",
       status: "OPEN",
       owner: { id: user.id, name: user.name },
     });
@@ -75,6 +77,7 @@ describe("POST /jobs", () => {
     ["missing title", { title: undefined }, "title"],
     ["unknown type", { type: "FREELANCE" }, "type"],
     ["bad deadline", { deadline: "31-01-2027" }, "deadline"],
+    ["past deadline", { deadline: "2020-01-01" }, "deadline"],
     ["non-numeric skill id", { skillIds: ["x"] }, "skillIds.0"],
   ])("rejects %s (400)", async (_label, override, field) => {
     const { token } = await createUserAndLogin("ALUMNI");
@@ -126,6 +129,19 @@ describe("PUT /jobs/:id", () => {
     expect(res.status).toBe(200);
     expect(res.body.job).toMatchObject({ title: "Platform Engineer", status: "CLOSED" });
     expect(res.body.job.skills).toEqual([{ id: docker.id, name: "Docker" }]);
+  });
+
+  it("lets an expired job be edited while its deadline stays the same (200), but not moved to another past date (400)", async () => {
+    const { user, token } = await createUserAndLogin("ALUMNI");
+    const job = await createJob(user.id);
+    await prisma.job.update({ where: { id: job.id }, data: { deadline: new Date("2020-01-01") } });
+    const put = (deadline: string) =>
+      request(app).put(`/jobs/${job.id}`).set(auth(token)).send({ ...validJob(), deadline });
+
+    expect((await put("2020-01-01")).status).toBe(200);
+    const moved = await put("2020-01-02");
+    expect(moved.status).toBe(400);
+    expect(moved.body.error.details[0].path).toBe("deadline");
   });
 
   it("rejects another alumni (403)", async () => {

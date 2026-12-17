@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { ApplicationStatus, type Prisma } from "../generated/prisma/client";
+import { startOfToday } from "../lib/dates";
 import { HttpError, parse } from "../lib/errors";
 import { sendMail } from "../lib/mailer";
 import { pageQuery, paginated, toSkipTake } from "../lib/pagination";
@@ -63,8 +64,7 @@ applicationsRouter.post(
       if (!job) throw new HttpError(404, "NOT_FOUND", "Job not found");
       if (job.status !== "OPEN") throw new HttpError(400, "JOB_CLOSED", "This job is no longer accepting applications");
       // The deadline is a whole day: applying on the deadline itself is still fine.
-      const today = new Date(new Date().toISOString().slice(0, 10));
-      if (job.deadline && job.deadline < today) throw new HttpError(400, "JOB_CLOSED", "The deadline has passed");
+      if (job.deadline && job.deadline < startOfToday()) throw new HttpError(400, "JOB_CLOSED", "The deadline has passed");
 
       const existing = await prisma.application.findUnique({
         where: { jobId_applicantId: { jobId, applicantId: req.user!.id } },

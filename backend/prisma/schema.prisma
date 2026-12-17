@@ -88,7 +88,8 @@ model Job {
   type        JobType
   workMode    WorkMode
   location    String?
-  description String
+  description  String
+  requirements String?
   deadline    DateTime? @db.Date
   status      JobStatus @default(OPEN)
   createdAt   DateTime  @default(now())

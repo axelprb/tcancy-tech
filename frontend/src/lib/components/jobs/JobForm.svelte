@@ -27,6 +27,7 @@
       workMode: text("workMode"),
       location: text("location") || null,
       description: text("description"),
+      requirements: text("requirements") || null,
       deadline: text("deadline") || null,
       status: text("status") || "OPEN",
       skillIds: f.getAll("skillIds").map(Number),
@@ -72,8 +73,12 @@
     </Field>
   </div>
 
-  <Field label="Description" hint="What the role does, who you look for, how to prepare. Up to 5000 characters." error={errors.description}>
+  <Field label="Description" hint="What the role does and who the person works with. Up to 5000 characters." error={errors.description}>
     <textarea class={inputClass} name="description" rows="8" maxlength="5000" required>{job?.description ?? ""}</textarea>
+  </Field>
+
+  <Field label="Requirements" hint="Optional: experience, education or documents you ask for." error={errors.requirements}>
+    <textarea class={inputClass} name="requirements" rows="5" maxlength="5000">{job?.requirements ?? ""}</textarea>
   </Field>
 
   <fieldset>

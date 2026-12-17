@@ -25,6 +25,7 @@ export type Job = {
   workMode: WorkMode;
   location: string | null;
   description: string;
+  requirements: string | null;
   deadline: string | null;
   status: "OPEN" | "CLOSED";
   createdAt: string;

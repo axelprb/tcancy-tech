@@ -37,19 +37,25 @@ async function send(path: string, opts: Options) {
 // otherwise the second one reuses the rotated token and the backend revokes every session.
 let refreshing: Promise<boolean> | null = null;
 
+async function requestRefresh() {
+  const res = await fetch("/api/auth/refresh", { method: "POST" });
+  if (!res.ok) {
+    auth.token = null;
+    auth.user = null;
+    return false;
+  }
+  const data = await res.json();
+  auth.token = data.accessToken;
+  auth.user = data.user;
+  return true;
+}
+
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
-    const res = await fetch("/api/auth/refresh", { method: "POST" });
-    if (!res.ok) {
-      auth.token = null;
-      auth.user = null;
-      return false;
-    }
-    const data = await res.json();
-    auth.token = data.accessToken;
-    auth.user = data.user;
-    return true;
-  })().finally(() => (refreshing = null));
+  // Tabs share the cookie too, so the lock makes them refresh one at a time, each with the newest token.
+  // Browsers only offer navigator.locks on https and localhost.
+  refreshing ??= Promise.resolve(navigator.locks ? navigator.locks.request("refresh", requestRefresh) : requestRefresh()).finally(
+    () => (refreshing = null),
+  );
   return refreshing;
 }
 

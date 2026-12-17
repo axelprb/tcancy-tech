@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: tcancy
       POSTGRES_DB: tcancy
     ports:
-      - "127.0.0.1:5432:5432"   # hanya bisa diakses dari laptopmu sendiri
+      - "127.0.0.1:5432:5432" 
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -17,8 +17,8 @@ services:
   mailpit:
     image: axllent/mailpit
     ports:
-      - "127.0.0.1:1025:1025"   # SMTP untuk nodemailer
-      - "127.0.0.1:8025:8025"   # web UI untuk melihat email
+      - "127.0.0.1:1025:1025" 
+      - "127.0.0.1:8025:8025"
 
 volumes:
   pgdata:

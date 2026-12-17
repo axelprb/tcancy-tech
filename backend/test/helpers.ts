@@ -63,6 +63,7 @@ export async function createJob(
     workMode: WorkMode;
     location: string | null;
     description: string;
+    deadline: Date | null;
     status: JobStatus;
     createdAt: Date;
     skillIds: number[];

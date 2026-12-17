@@ -27,6 +27,16 @@ export async function register(body: { email: string; name: string; password: st
   await login(body.email, body.password);
 }
 
+// The backend ends every session and starts a new one here, so this tab needs the new token.
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const data = await api<{ accessToken: string; user: User }>("/auth/change-password", {
+    method: "POST",
+    body: { currentPassword, newPassword },
+  });
+  auth.token = data.accessToken;
+  auth.user = data.user;
+}
+
 export async function logout() {
   await api("/auth/logout", { method: "POST" }).catch(() => {});
   auth.token = null;

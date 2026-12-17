@@ -8,7 +8,14 @@ import { hashToken, newToken, signAccessToken } from "../lib/tokens";
 import { sendMail } from "../lib/mailer";
 import { toPublicUser } from "../lib/users";
 import { requireAuth } from "../middleware/auth";
-import { clearLoginFailures, forgotPasswordLimit, loginAccountLimit, loginIpLimit, registerLimit } from "../middleware/rate-limit";
+import {
+  clearLoginFailures,
+  forgotPasswordLimit,
+  loginAccountLimit,
+  loginIpLimit,
+  passwordCheckLimit,
+  registerLimit,
+} from "../middleware/rate-limit";
 import type { User } from "../generated/prisma/client";
 
 export const authRouter = Router();
@@ -42,6 +49,7 @@ const registerSchema = z.object({
 const loginSchema = z.object({ email, password: z.string().min(1).max(128) });
 const forgotSchema = z.object({ email });
 const resetSchema = z.object({ token: z.string().max(100), password: newPassword });
+const changeSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword });
 
 // Compared against when the email does not exist, so a missing account takes as long as a wrong password.
 const dummyHash = argon2.hash("not-a-real-password");
@@ -133,6 +141,25 @@ authRouter.post("/reset-password", async (req, res) => {
   clearLoginFailures(req, row.user.email);
   res.clearCookie(REFRESH_COOKIE, cookieOptions);
   res.status(204).end();
+});
+
+authRouter.post("/change-password", requireAuth, passwordCheckLimit, async (req, res) => {
+  const body = parse(changeSchema, req.body);
+  const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!user) throw new HttpError(401, "UNAUTHORIZED", "Login required");
+  // 403, not 401: the session is fine, so the frontend must not try to refresh it.
+  if (!(await argon2.verify(user.passwordHash, body.currentPassword))) {
+    throw new HttpError(403, "INVALID_PASSWORD", "Current password is wrong");
+  }
+
+  const passwordHash = await argon2.hash(body.newPassword);
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
+    prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
+  ]);
+  // Every session ended above; this device gets a new one so the user stays logged in here.
+  res.json(await startSession(res, user));
 });
 
 authRouter.post("/refresh", async (req, res) => {

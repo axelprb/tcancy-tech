@@ -9,9 +9,10 @@
   const links = $derived.by<Link[]>(() => {
     const role = auth.user?.role;
     const common = [{ href: "/jobs", label: "Jobs" }];
-    if (role === "APPLICANT") return [...common, { href: "/me/applications", label: "My applications" }];
+    const dashboard = { href: "/dashboard", label: "Dashboard" };
+    if (role === "APPLICANT") return [dashboard, ...common, { href: "/me/applications", label: "My applications" }];
     if (role === "ALUMNI")
-      return [...common, { href: "/my-jobs", label: "My jobs" }, { href: "/verification", label: "Verification" }];
+      return [dashboard, ...common, { href: "/my-jobs", label: "My jobs" }, { href: "/verification", label: "Verification" }];
     if (role === "ADMIN") return [...common, { href: "/admin/alumni", label: "Alumni queue" }];
     return common;
   });
@@ -49,7 +50,12 @@
 
     <div class="ml-auto hidden items-center gap-3 md:flex">
       {#if auth.user}
-        <span class="text-sm text-muted">{auth.user.name}</span>
+        <a
+          href="/profile"
+          class="max-w-48 truncate text-sm text-muted transition hover:text-ink aria-[current=page]:text-brand"
+          aria-label="Profile of {auth.user.name}"
+          aria-current={page.url.pathname === "/profile" ? "page" : undefined}>{auth.user.name}</a
+        >
         <Button variant="secondary" size="sm" onclick={onLogout}>Log out</Button>
       {:else}
         <Button variant="ghost" size="sm" href="/login">Log in</Button>
@@ -77,6 +83,7 @@
           <a href={link.href} class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">{link.label}</a>
         {/each}
         {#if auth.user}
+          <a href="/profile" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">Profile</a>
           <button class="rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-surface" onclick={onLogout}>
             Log out ({auth.user.name})
           </button>

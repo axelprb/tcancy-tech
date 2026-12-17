@@ -44,3 +44,12 @@ export const clearLoginFailures = (req: Request, email: string) => loginAccountL
 // Generous, because a whole campus can share one public IP.
 export const registerLimit = limiter({ windowMs: 60 * MINUTE, limit: 20 });
 export const forgotPasswordLimit = limiter({ windowMs: 60 * MINUTE, limit: 20 });
+
+// For logged-in actions that ask for the password again. Use after requireAuth; only wrong passwords (403) count.
+export const passwordCheckLimit = limiter({
+  windowMs: 15 * MINUTE,
+  limit: 5,
+  keyGenerator: (req) => req.user!.id,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode !== 403,
+});

@@ -6,12 +6,13 @@
   import { jobTypeLabel, workModeLabel } from "../../utils/format.ts";
   import Button from "../ui/Button.svelte";
   import Field from "../ui/Field.svelte";
+  import SkillPicker from "../ui/SkillPicker.svelte";
   import { cardClass, inputClass } from "../ui/styles.ts";
 
-  let { skills, job }: { skills: Skill[]; job?: Job } = $props();
+  // `company` prefills a new job from the owner's profile.
+  let { skills, job, company }: { skills: Skill[]; job?: Job; company?: string | null } = $props();
 
   const today = new Date().toISOString().slice(0, 10);
-  const chosen = $derived(new Set(job?.skills.map((s) => s.id)));
   let errors = $state<Record<string, string>>({});
   let message = $state("");
   let busy = $state(false);
@@ -53,7 +54,7 @@
       <input class={inputClass} name="title" value={job?.title ?? ""} maxlength="150" required />
     </Field>
     <Field label="Company" error={errors.company}>
-      <input class={inputClass} name="company" value={job?.company ?? ""} maxlength="150" required />
+      <input class={inputClass} name="company" value={job?.company ?? company ?? ""} maxlength="150" required />
     </Field>
     <Field label="Type" error={errors.type}>
       <select class={inputClass} name="type" value={job?.type ?? "FULL_TIME"}>
@@ -81,23 +82,7 @@
     <textarea class={inputClass} name="requirements" rows="5" maxlength="5000">{job?.requirements ?? ""}</textarea>
   </Field>
 
-  <fieldset>
-    <legend class="text-sm font-medium">Skills <span class="font-normal text-muted">(up to 20)</span></legend>
-    <div class="mt-2 flex flex-wrap gap-1.5">
-      {#each skills as skill (skill.id)}
-        <label class="cursor-pointer">
-          <input type="checkbox" name="skillIds" value={skill.id} checked={chosen.has(skill.id)} class="peer sr-only" />
-          <span
-            class="block rounded-full border border-line px-3 py-1.5 text-sm transition hover:border-brand
-              peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-brand"
-          >
-            {skill.name}
-          </span>
-        </label>
-      {/each}
-    </div>
-    {#if errors.skillIds}<p class="mt-1 text-xs text-red-600">{errors.skillIds}</p>{/if}
-  </fieldset>
+  <SkillPicker {skills} selected={job?.skills} error={errors.skillIds} />
 
   {#if job}
     <Field label="Status">

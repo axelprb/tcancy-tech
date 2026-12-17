@@ -48,4 +48,8 @@ export type Application = {
   applicant: { id: string; name: string; email: string };
 };
 
+export type ApplicationDetail = Application & {
+  history: { id: string; fromStatus: ApplicationStatus; toStatus: ApplicationStatus; note: string | null; createdAt: string }[];
+};
+
 export type AlumniEntry = User & { hasProof: boolean };

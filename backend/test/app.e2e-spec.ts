@@ -59,11 +59,15 @@ describe("TCancy end-to-end", () => {
     expect(search.body.items.map((j: { id: string }) => j.id)).toEqual([jobId]);
     expect((await request(app).get(`/jobs/${jobId}`)).status).toBe(200);
 
+    const cv = await request(app)
+      .post("/me/documents/cv")
+      .set(auth(applicant))
+      .attach("file", fakePdf(), { filename: "cv.pdf", contentType: "application/pdf" });
+    expect(cv.status).toBe(201);
     const applied = await request(app)
       .post(`/jobs/${jobId}/applications`)
       .set(auth(applicant))
-      .field("coverNote", "Svelte is my favourite framework")
-      .attach("cv", fakePdf(), { filename: "cv.pdf", contentType: "application/pdf" });
+      .send({ cvDocumentId: cv.body.document.id, coverNote: "Svelte is my favourite framework" });
     expect(applied.status).toBe(201);
     const applicationId = applied.body.application.id;
 

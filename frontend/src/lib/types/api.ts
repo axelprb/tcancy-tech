@@ -42,6 +42,7 @@ export type Application = {
   id: string;
   status: ApplicationStatus;
   coverNote: string | null;
+  hasVideo: boolean;
   createdAt: string;
   updatedAt: string;
   job: { id: string; title: string; company: string; status: "OPEN" | "CLOSED" };
@@ -71,3 +72,6 @@ export type AlumniStats = {
   applications: Record<ApplicationStatus, number>;
   newApplications: number;
 };
+
+export type DocumentType = "CV" | "VIDEO";
+export type Document = { id: string; type: DocumentType; name: string; createdAt: string; inUse: boolean };

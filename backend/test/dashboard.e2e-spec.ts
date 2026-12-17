@@ -1,7 +1,7 @@
 import request from "supertest";
 import { app } from "../src/app";
 import { prisma } from "../src/lib/prisma";
-import { createJob, createSkills, createUser, createUserAndLogin, resetDb } from "./helpers";
+import { createDocument, createJob, createSkills, createUser, createUserAndLogin, resetDb } from "./helpers";
 
 beforeEach(resetDb);
 afterAll(() => prisma.$disconnect());
@@ -23,8 +23,10 @@ async function setup(profile: object = {}) {
   return { skills, applicant, owner };
 }
 
-const apply = (jobId: string, applicantId: string, data: object = {}) =>
-  prisma.application.create({ data: { jobId, applicantId, cvPath: "cvs/x.pdf", ...data } });
+async function apply(jobId: string, applicantId: string, data: object = {}) {
+  const cv = await createDocument(applicantId);
+  return prisma.application.create({ data: { jobId, applicantId, cvDocumentId: cv.id, ...data } });
+}
 
 describe("GET /me/matches", () => {
   it("ranks by shared skills, then preferences, then newest (200)", async () => {

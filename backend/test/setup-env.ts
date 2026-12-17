@@ -12,3 +12,5 @@ process.env.DATABASE_URL = testUrl;
 // Uploaded files go to a throwaway folder, and emails are kept in memory instead of hitting Mailpit.
 process.env.UPLOAD_DIR = path.join(os.tmpdir(), "tcancy-test-uploads");
 delete process.env.SMTP_HOST;
+// Tests never touch a real bucket.
+for (const name of ["R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"]) delete process.env[name];

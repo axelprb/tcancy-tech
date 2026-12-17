@@ -1,29 +1,27 @@
-import fs from "node:fs";
-import path from "node:path";
 import request from "supertest";
 import { app } from "../src/app";
-import { config } from "../src/config";
 import { outbox } from "../src/lib/mailer";
 import { prisma } from "../src/lib/prisma";
-import { createJob, createUser, createUserAndLogin, fakePdf, fakePng, resetDb } from "./helpers";
+import { createDocument, createJob, createUser, createUserAndLogin, fakePdf, resetDb, storedFiles } from "./helpers";
 
 beforeEach(resetDb);
 afterAll(() => prisma.$disconnect());
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-function apply(token: string, jobId: string, cv = fakePdf(), coverNote = "I would love to join") {
-  return request(app)
-    .post(`/jobs/${jobId}/applications`)
+async function uploadCv(token: string, cv = fakePdf()) {
+  const res = await request(app)
+    .post("/me/documents/cv")
     .set(auth(token))
-    .field("coverNote", coverNote)
-    .attach("cv", cv, { filename: "cv.pdf", contentType: "application/pdf" });
+    .attach("file", cv, { filename: "cv.pdf", contentType: "application/pdf" });
+  return res.body.document?.id as string;
 }
 
-const cvFiles = () => {
-  const dir = path.join(config.uploadDir, "cvs");
-  return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-};
+// Uploads a CV and applies with it.
+async function apply(token: string, jobId: string, cv = fakePdf(), coverNote = "I would love to join") {
+  const cvDocumentId = await uploadCv(token, cv);
+  return request(app).post(`/jobs/${jobId}/applications`).set(auth(token)).send({ cvDocumentId, coverNote });
+}
 
 // An alumni with one open job, plus a logged-in applicant.
 async function setup() {
@@ -54,11 +52,10 @@ describe("POST /jobs/:id/applications", () => {
       job: { id: job.id, title: "Backend Intern" },
       applicant: { id: applicant.user.id },
     });
-    expect(cvFiles()).toHaveLength(1);
     expect(outbox).toEqual([expect.objectContaining({ to: owner.user.email, subject: "New application for Backend Intern" })]);
   });
 
-  it("rejects applying twice to the same job and removes the extra CV (409)", async () => {
+  it("rejects applying twice to the same job (409)", async () => {
     const { job, applicant } = await setup();
     await apply(applicant.token, job.id);
 
@@ -66,7 +63,6 @@ describe("POST /jobs/:id/applications", () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("ALREADY_APPLIED");
-    expect(cvFiles()).toHaveLength(1);
   });
 
   it("rejects a closed job (400)", async () => {
@@ -78,7 +74,6 @@ describe("POST /jobs/:id/applications", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("JOB_CLOSED");
-    expect(cvFiles()).toHaveLength(0);
   });
 
   it("rejects a job whose deadline has passed (400)", async () => {
@@ -95,25 +90,30 @@ describe("POST /jobs/:id/applications", () => {
     const { token } = await createUserAndLogin("APPLICANT");
     const res = await apply(token, "00000000-0000-0000-0000-000000000000");
     expect(res.status).toBe(404);
-    expect(cvFiles()).toHaveLength(0);
   });
 
-  it("rejects a CV that is not a PDF (400)", async () => {
+  it("attaches a video, and rejects documents of someone else or of the wrong type (400)", async () => {
     const { job, applicant } = await setup();
+    const other = await createUser("APPLICANT");
+    const cv = await createDocument(applicant.user.id, "CV");
+    const video = await createDocument(applicant.user.id, "VIDEO");
+    const foreign = await createDocument(other.id, "CV");
+    const send = (body: object) => request(app).post(`/jobs/${job.id}/applications`).set(auth(applicant.token)).send(body);
 
-    const res = await request(app)
-      .post(`/jobs/${job.id}/applications`)
-      .set(auth(applicant.token))
-      .attach("cv", fakePng(), { filename: "cv.png", contentType: "image/png" });
+    for (const [body, field] of [
+      [{}, "cvDocumentId"],
+      [{ cvDocumentId: foreign.id }, "cvDocumentId"],
+      [{ cvDocumentId: video.id }, "cvDocumentId"],
+      [{ cvDocumentId: cv.id, videoDocumentId: cv.id }, "videoDocumentId"],
+    ] as const) {
+      const res = await send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0].path).toBe(field);
+    }
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe("INVALID_FILE_TYPE");
-  });
-
-  it("rejects a CV larger than 2 MB (413)", async () => {
-    const { job, applicant } = await setup();
-    const res = await apply(applicant.token, job.id, fakePdf(2 * 1024 * 1024 + 1));
-    expect(res.status).toBe(413);
+    const ok = await send({ cvDocumentId: cv.id, videoDocumentId: video.id });
+    expect(ok.status).toBe(201);
+    expect(ok.body.application.hasVideo).toBe(true);
   });
 
   it("rejects a cover note longer than 2000 characters (400)", async () => {
@@ -121,7 +121,6 @@ describe("POST /jobs/:id/applications", () => {
     const res = await apply(applicant.token, job.id, fakePdf(), "x".repeat(2001));
 
     expect(res.status).toBe(400);
-    expect(cvFiles()).toHaveLength(0);
   });
 
   it("rejects an alumni trying to apply (403)", async () => {
@@ -134,7 +133,7 @@ describe("POST /jobs/:id/applications", () => {
     const { job } = await setup();
     const res = await request(app)
       .post(`/jobs/${job.id}/applications`)
-      .attach("cv", fakePdf(), { filename: "cv.pdf", contentType: "application/pdf" });
+      .send({ cvDocumentId: "x" });
     expect(res.status).toBe(401);
   });
 });
@@ -368,19 +367,19 @@ describe("GET /me/applications", () => {
 });
 
 describe("DELETE /jobs/:id with applications", () => {
-  it("deletes the applications and their CV files too (200)", async () => {
+  it("deletes the applications but keeps the applicants' CVs (200)", async () => {
     const { owner, job } = await setupApplied();
 
     const res = await request(app).delete(`/jobs/${job.id}`).set(auth(owner.token));
 
     expect(res.status).toBe(200);
     expect(await prisma.application.count()).toBe(0);
-    expect(cvFiles()).toHaveLength(0);
+    expect(storedFiles("cvs")).toHaveLength(1);
   });
 });
 
 describe("DELETE /me/applications/:id (withdraw)", () => {
-  it("withdraws a submitted application and deletes the CV (200)", async () => {
+  it("withdraws a submitted application and keeps the CV (200)", async () => {
     const { applicant, applicationId } = await setupApplied();
 
     const res = await request(app).delete(`/me/applications/${applicationId}`).set(auth(applicant.token));
@@ -388,7 +387,7 @@ describe("DELETE /me/applications/:id (withdraw)", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: applicationId, deleted: true });
     expect(await prisma.application.count()).toBe(0);
-    expect(cvFiles()).toHaveLength(0);
+    expect(storedFiles("cvs")).toHaveLength(1);
   });
 
   it("refuses once the owner has processed it (409)", async () => {

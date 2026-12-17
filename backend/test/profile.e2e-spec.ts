@@ -1,7 +1,7 @@
 import request from "supertest";
 import { app } from "../src/app";
 import { prisma } from "../src/lib/prisma";
-import { createJob, createSkills, createUserAndLogin, fakePdf, resetDb } from "./helpers";
+import { createDocument, createJob, createSkills, createUserAndLogin, resetDb } from "./helpers";
 
 beforeEach(resetDb);
 afterAll(() => prisma.$disconnect());
@@ -91,7 +91,8 @@ describe("who can see profile data", () => {
     const [skill] = await createSkills("SQL");
     await put(owner.token, { name: "Sari", classYear: 2015, company: "Secret Corp" });
     await put(applicant.token, { name: "Budi", classYear: 2022, phone: "081234567890", skillIds: [skill.id] });
-    await request(app).post(`/jobs/${job.id}/applications`).set(auth(applicant.token)).attach("cv", fakePdf(), "cv.pdf");
+    const cv = await createDocument(applicant.user.id);
+    await request(app).post(`/jobs/${job.id}/applications`).set(auth(applicant.token)).send({ cvDocumentId: cv.id });
 
     const list = await request(app).get(`/jobs/${job.id}/applications`).set(auth(owner.token));
     expect(list.body.items[0].applicant).toMatchObject({ classYear: 2022, phone: "081234567890", skills: [skill] });

@@ -9,6 +9,7 @@ import { alumniRouter } from "./routes/alumni";
 import { applicationsRouter } from "./routes/applications";
 import { authRouter } from "./routes/auth";
 import { dashboardRouter } from "./routes/dashboard";
+import { documentsRouter } from "./routes/documents";
 import { jobsRouter } from "./routes/jobs";
 import { profileRouter } from "./routes/profile";
 
@@ -32,6 +33,7 @@ app.use(jobsRouter);
 app.use(applicationsRouter);
 app.use(profileRouter);
 app.use(dashboardRouter);
+app.use(documentsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

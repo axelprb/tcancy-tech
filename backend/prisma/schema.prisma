@@ -38,6 +38,11 @@ enum JobStatus {
   CLOSED
 }
 
+enum DocumentType {
+  CV
+  VIDEO
+}
+
 enum ApplicationStatus {
   SUBMITTED
   REVIEWED
@@ -64,6 +69,7 @@ model User {
   applications        Application[]
   profile             Profile?
   skills              UserSkill[]
+  documents           Document[]
 
   @@map("users")
 }
@@ -172,23 +178,47 @@ model JobSkill {
   @@map("job_skills")
 }
 
-model Application {
-  id          String            @id @default(uuid())
-  jobId       String
-  applicantId String
-  coverNote   String?
-  cvPath      String
-  status      ApplicationStatus @default(SUBMITTED)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+// A file an applicant keeps and can attach to several applications.
+model Document {
+  id        String       @id @default(uuid())
+  userId    String
+  type      DocumentType
+  // The original file name, only for showing. The file itself is stored under `path`.
+  name      String
+  path      String       @unique
+  createdAt DateTime     @default(now())
 
-  job       Job                        @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  applicant User                       @relation(fields: [applicantId], references: [id], onDelete: Cascade)
-  history   ApplicationStatusHistory[]
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cvApplications    Application[] @relation("cv")
+  videoApplications Application[] @relation("video")
+
+  @@index([userId])
+  @@map("documents")
+}
+
+model Application {
+  id              String            @id @default(uuid())
+  jobId           String
+  applicantId     String
+  coverNote       String?
+  cvDocumentId    String
+  videoDocumentId String?
+  status          ApplicationStatus @default(SUBMITTED)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  job           Job                        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicant     User                       @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  history       ApplicationStatusHistory[]
+  // NoAction is checked at the end of the statement: a used CV cannot be deleted, but deleting the whole user still works.
+  cvDocument    Document                   @relation("cv", fields: [cvDocumentId], references: [id], onDelete: NoAction)
+  videoDocument Document?                  @relation("video", fields: [videoDocumentId], references: [id], onDelete: SetNull)
 
   // One application per applicant per job.
   @@unique([jobId, applicantId])
   @@index([applicantId])
+  @@index([cvDocumentId])
+  @@index([videoDocumentId])
   @@map("applications")
 }
 

@@ -10,7 +10,7 @@
     const role = auth.user?.role;
     const common = [{ href: "/jobs", label: "Jobs" }];
     const dashboard = { href: "/dashboard", label: "Dashboard" };
-    if (role === "APPLICANT") return [dashboard, ...common, { href: "/me/applications", label: "My applications" }];
+    if (role === "APPLICANT") return [dashboard, ...common, { href: "/me/applications", label: "My applications" }, { href: "/documents", label: "Documents" }];
     if (role === "ALUMNI")
       return [dashboard, ...common, { href: "/my-jobs", label: "My jobs" }, { href: "/verification", label: "Verification" }];
     if (role === "ADMIN") return [...common, { href: "/admin/alumni", label: "Alumni queue" }];

@@ -8,6 +8,7 @@ import { adminRouter } from "./routes/admin";
 import { alumniRouter } from "./routes/alumni";
 import { applicationsRouter } from "./routes/applications";
 import { authRouter } from "./routes/auth";
+import { dashboardRouter } from "./routes/dashboard";
 import { jobsRouter } from "./routes/jobs";
 import { profileRouter } from "./routes/profile";
 
@@ -30,6 +31,7 @@ app.use("/admin", adminRouter);
 app.use(jobsRouter);
 app.use(applicationsRouter);
 app.use(profileRouter);
+app.use(dashboardRouter);
 
 app.use(notFound);
 app.use(errorHandler);

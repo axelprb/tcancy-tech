@@ -282,6 +282,22 @@ describe("GET /me/applications", () => {
     expect(accepted.body.items.map((a: { job: { title: string } }) => a.job.title)).toEqual(["Job B"]);
   });
 
+  it("filters by job, without showing other people's applications (200)", async () => {
+    const owner = await createUser("ALUMNI");
+    const jobA = await createJob(owner.id, { title: "Job A" });
+    const jobB = await createJob(owner.id, { title: "Job B" });
+    const me = await createUserAndLogin("APPLICANT");
+    const other = await createUserAndLogin("APPLICANT");
+    await apply(me.token, jobA.id);
+    await apply(other.token, jobB.id);
+
+    const applied = await request(app).get(`/me/applications?jobId=${jobA.id}`).set(auth(me.token));
+    const notApplied = await request(app).get(`/me/applications?jobId=${jobB.id}`).set(auth(me.token));
+
+    expect(applied.body.items.map((a: { job: { title: string } }) => a.job.title)).toEqual(["Job A"]);
+    expect(notApplied.body).toMatchObject({ items: [], total: 0 });
+  });
+
   it("rejects an alumni (403)", async () => {
     const { token } = await createUserAndLogin("ALUMNI");
     const res = await request(app).get("/me/applications").set(auth(token));

@@ -32,6 +32,8 @@ function toApplication(a: ApplicationWithRelations) {
 const idParams = z.object({ id: z.string() });
 const applyBody = z.object({ coverNote: z.string().trim().max(2000).optional() });
 const listQuery = z.object({ status: z.enum(ApplicationStatus).optional(), ...pageQuery });
+// jobId answers "did I already apply to this job?" on the job page.
+const myListQuery = listQuery.extend({ jobId: z.string().optional() });
 // The applicant creates SUBMITTED; the job owner moves it forward.
 const statusBody = z.object({ status: z.enum(["REVIEWED", "ACCEPTED", "REJECTED"]) });
 
@@ -111,8 +113,8 @@ applicationsRouter.get("/jobs/:id/applications", requireAuth, requireRole("ALUMN
 });
 
 applicationsRouter.get("/me/applications", requireAuth, requireRole("APPLICANT"), async (req, res) => {
-  const query = parse(listQuery, req.query);
-  const where: Prisma.ApplicationWhereInput = { applicantId: req.user!.id, status: query.status };
+  const query = parse(myListQuery, req.query);
+  const where: Prisma.ApplicationWhereInput = { applicantId: req.user!.id, jobId: query.jobId, status: query.status };
 
   const [items, total] = await prisma.$transaction([
     prisma.application.findMany({

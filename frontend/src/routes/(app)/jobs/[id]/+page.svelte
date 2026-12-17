@@ -1,19 +1,18 @@
 <script lang="ts">
+  import { invalidate } from "$app/navigation";
   import { page } from "$app/state";
   import ApplyForm from "#lib/components/jobs/ApplyForm.svelte";
   import Badge from "#lib/components/ui/Badge.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import { cardClass } from "#lib/components/ui/styles.ts";
   import { auth } from "#lib/state/auth.svelte.ts";
-  import { initials, jobTypeLabel, workModeLabel } from "#lib/utils/format.ts";
+  import { applicationStatusLabel, applicationStatusTone, date, initials, jobTypeLabel, workModeLabel } from "#lib/utils/format.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
   const job = $derived(data.job);
   const today = new Date().toISOString().slice(0, 10);
   const acceptsApplications = $derived(job.status === "OPEN" && (!job.deadline || job.deadline >= today));
-
-  let applied = $state(false);
 </script>
 
 <svelte:head><title>{job.title} at {job.company} · TCancy</title></svelte:head>
@@ -49,7 +48,13 @@
   </article>
 
   <aside class="{cardClass} h-fit p-6 lg:sticky lg:top-24">
-    {#if !acceptsApplications}
+    {#if data.application}
+      <Badge tone={applicationStatusTone[data.application.status]}>{applicationStatusLabel[data.application.status]}</Badge>
+      <h2 class="mt-3 font-medium">You applied on {date(data.application.createdAt)}</h2>
+      <p class="mt-1 text-sm text-muted">
+        You get an email when the status changes. See it in <a href="/me/applications" class="text-brand underline">My applications</a>.
+      </p>
+    {:else if !acceptsApplications}
       <p class="text-sm text-muted">This job is no longer accepting applications.</p>
     {:else if !auth.user}
       <h2 class="font-medium">Interested?</h2>
@@ -60,14 +65,9 @@
       <Button block href="/my-jobs/{job.id}/applicants">View applicants</Button>
     {:else if auth.user.role !== "APPLICANT"}
       <p class="text-sm text-muted">Only job seeker accounts can apply.</p>
-    {:else if applied}
-      <h2 class="font-medium text-emerald-700">Application sent</h2>
-      <p class="mt-1 text-sm text-muted">
-        The owner gets an email now. Track it in <a href="/me/applications" class="text-brand underline">My applications</a>.
-      </p>
     {:else}
       <h2 class="mb-4 font-medium">Apply for this job</h2>
-      <ApplyForm jobId={job.id} onApplied={() => (applied = true)} />
+      <ApplyForm jobId={job.id} onApplied={() => invalidate("app:job")} />
     {/if}
   </aside>
 </div>

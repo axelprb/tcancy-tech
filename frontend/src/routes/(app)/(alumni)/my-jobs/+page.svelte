@@ -10,6 +10,7 @@
   import type { MyJob } from "#lib/types/api.ts";
   import { date, jobTypeLabel, workModeLabel } from "#lib/utils/format.ts";
   import type { PageProps } from "./$types";
+  import { move, reveal } from "#lib/utils/motion.ts";
 
   let { data }: PageProps = $props();
   const verified = $derived(auth.user?.alumniStatus === "VERIFIED");
@@ -77,12 +78,12 @@
   />
 </div>
 
-{#if error}<p class="mb-4 text-sm text-red-600" role="alert">{error}</p>{/if}
+{#if error}<p class="mb-4 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
 
 {#if data.jobs.items.length}
   <ul class="space-y-3">
     {#each data.jobs.items as job (job.id)}
-      <li class="{cardClass} flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
+      <li animate:move transition:reveal class="{cardClass} flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <a href="/jobs/{job.id}" class="font-medium hover:text-brand">{job.title}</a>

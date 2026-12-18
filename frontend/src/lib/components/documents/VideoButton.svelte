@@ -27,7 +27,7 @@
   bind:this={dialog}
   onclose={() => (url = "")}
   aria-label={title}
-  class="m-auto w-[min(56rem,calc(100vw-2rem))] rounded-2xl bg-white p-4 text-ink backdrop:bg-ink/60"
+  class="m-auto w-[min(56rem,calc(100vw-2rem))] rounded-2xl bg-white p-4 text-ink"
 >
   <div class="mb-3 flex items-center justify-between gap-4">
     <p class="truncate font-medium">{title}</p>
@@ -46,3 +46,39 @@
     </div>
   {/if}
 </dialog>
+
+<!-- Fades and grows in, fades out; display and overlay stay until the exit ends (allow-discrete). -->
+<style>
+  dialog,
+  dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 150ms var(--ease-out),
+      scale 150ms var(--ease-out),
+      display 150ms allow-discrete,
+      overlay 150ms allow-discrete;
+  }
+  dialog {
+    scale: 0.96;
+  }
+  dialog[open] {
+    scale: 1;
+  }
+  dialog::backdrop {
+    background-color: rgb(13 27 42 / 0.6);
+  }
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 1;
+    transition-duration: 220ms;
+  }
+  @starting-style {
+    dialog[open],
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+    dialog[open] {
+      scale: 0.96;
+    }
+  }
+</style>

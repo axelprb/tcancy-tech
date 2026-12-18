@@ -10,6 +10,7 @@
   import { cardClass } from "#lib/components/ui/styles.ts";
   import { applicationStatusLabel, applicationStatusTone, date, initials } from "#lib/utils/format.ts";
   import type { PageProps } from "./$types";
+  import { move, reveal } from "#lib/utils/motion.ts";
 
   let { data }: PageProps = $props();
 </script>
@@ -38,7 +39,7 @@
 {#if data.applications.items.length}
   <ul class="space-y-3">
     {#each data.applications.items as app (app.id)}
-      <li class="{cardClass} p-5">
+      <li animate:move transition:reveal class="{cardClass} p-5">
         <div class="flex flex-wrap items-center gap-4">
           <span class="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft font-medium text-brand">
             {initials(app.applicant.name)}

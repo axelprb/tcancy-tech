@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { JobStatus, JobType, WorkMode, type Prisma } from "../generated/prisma/client";
+import { audit } from "../lib/audit";
 import { startOfToday } from "../lib/dates";
 import { HttpError, parse } from "../lib/errors";
 import { jobInclude, toJob } from "../lib/jobs";
@@ -85,6 +86,8 @@ jobsRouter.get("/jobs", async (req, res) => {
   const query = parse(listQuery, req.query);
   const where: Prisma.JobWhereInput = {
     status: query.status,
+    // Jobs of a suspended alumni disappear from the list until the account is active again.
+    owner: { status: "ACTIVE" },
     type: query.type,
     workMode: query.workMode,
     location: query.location ? { contains: query.location, mode: "insensitive" } : undefined,
@@ -153,6 +156,7 @@ jobsRouter.post("/jobs", requireAuth, requireRole("ALUMNI"), async (req, res) =>
     },
     include: jobInclude,
   });
+  await audit(req, "JOB_CREATE", { target: { type: "job", id: job.id } });
   res.status(201).json({ job: toJob(job) });
 });
 
@@ -172,6 +176,7 @@ jobsRouter.put("/jobs/:id", requireAuth, requireRole("ALUMNI"), async (req, res)
     },
     include: jobInclude,
   });
+  await audit(req, "JOB_UPDATE", { target: { type: "job", id }, details: { status: job.status } });
   res.json({ job: toJob(job) });
 });
 
@@ -180,5 +185,6 @@ jobsRouter.delete("/jobs/:id", requireAuth, requireRole("ALUMNI"), async (req, r
   await findOwnJob(id, req.user!.id);
   // Applications and skill links are removed by ON DELETE CASCADE. The CVs stay: they belong to the applicants.
   await prisma.job.delete({ where: { id } });
+  await audit(req, "JOB_DELETE", { target: { type: "job", id } });
   res.json({ id, deleted: true });
 });

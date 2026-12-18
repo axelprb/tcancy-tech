@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DeleteAccountForm from "#lib/components/profile/DeleteAccountForm.svelte";
   import PasswordForm from "#lib/components/profile/PasswordForm.svelte";
   import ProfileForm from "#lib/components/profile/ProfileForm.svelte";
   import { auth } from "#lib/state/auth.svelte.ts";
@@ -16,4 +17,6 @@
   </div>
   {#if data.profile}<ProfileForm profile={data.profile} skills={data.skills} />{/if}
   <PasswordForm />
+  <!-- Admins cannot delete themselves: there must always be one. -->
+  {#if auth.user?.role !== "ADMIN"}<DeleteAccountForm />{/if}
 </div>

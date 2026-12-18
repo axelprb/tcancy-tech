@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { Prisma, type DocumentType } from "../generated/prisma/client";
+import { audit } from "../lib/audit";
 import { HttpError, parse } from "../lib/errors";
 import { prisma } from "../lib/prisma";
 import { removeFile, sendFile, temporaryUrl } from "../lib/storage";
@@ -40,6 +41,7 @@ function createDocument(type: DocumentType) {
       }
       const name = req.file!.originalname.slice(-150);
       const document = await prisma.document.create({ data: { userId, type, name, path }, include: documentInclude });
+      await audit(req, "DOCUMENT_UPLOAD", { target: { type: "document", id: document.id }, details: { type } });
       res.status(201).json({ document: toDocument(document) });
     } catch (err) {
       // Nothing was saved, so the uploaded file must not stay behind.
@@ -91,6 +93,7 @@ documentsRouter.delete("/me/documents/:id", requireAuth, requireRole("APPLICANT"
     throw err;
   }
   await removeFile(document.path);
+  await audit(req, "DOCUMENT_DELETE", { target: { type: "document", id: document.id }, details: { type: document.type } });
   res.json({ id: document.id, deleted: true });
 });
 

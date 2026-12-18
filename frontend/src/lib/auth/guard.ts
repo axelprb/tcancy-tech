@@ -11,4 +11,4 @@ export function guard(url: URL, ...roles: Role[]) {
 }
 
 // Where each role lands after logging in.
-export const homeFor = (role: Role) => (role === "ADMIN" ? "/admin/alumni" : "/dashboard");
+export const homeFor = (role: Role) => (role === "ADMIN" ? "/admin" : "/dashboard");

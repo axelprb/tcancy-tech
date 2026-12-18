@@ -25,6 +25,7 @@ dashboardRouter.get("/me/matches", requireAuth, requireRole("APPLICANT"), async 
   const jobs = await prisma.job.findMany({
     where: {
       status: "OPEN",
+      owner: { status: "ACTIVE" },
       OR: [{ deadline: null }, { deadline: { gte: startOfToday() } }],
       skills: { some: { skillId: { in: skillIds } } },
       applications: { none: { applicantId: me.id } },

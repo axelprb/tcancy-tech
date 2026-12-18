@@ -2,6 +2,7 @@ import argon2 from "argon2";
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { config } from "../config";
+import { audit } from "../lib/audit";
 import { HttpError, parse } from "../lib/errors";
 import { prisma } from "../lib/prisma";
 import { hashToken, newToken, signAccessToken } from "../lib/tokens";
@@ -76,6 +77,7 @@ authRouter.post("/register", registerLimit, async (req, res) => {
       passwordHash: await argon2.hash(body.password),
     },
   });
+  await audit(req, "REGISTER", { actor: user });
   res.status(201).json({ user: toPublicUser(user) });
 });
 
@@ -84,10 +86,17 @@ authRouter.post("/login", loginIpLimit, loginAccountLimit, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { email: body.email } });
   const ok = await argon2.verify(user?.passwordHash ?? (await dummyHash), body.password);
   // Same message for unknown email and wrong password, so emails cannot be probed.
-  if (!user || !ok) throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is wrong");
+  if (!user || !ok) {
+    // The typed email is not logged: it is often a password typed into the wrong field.
+    await audit(req, "LOGIN_FAILED", { actor: user });
+    throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is wrong");
+  }
+  // Only after the right password, so a suspension does not reveal that the account exists.
+  if (user.status === "SUSPENDED") throw new HttpError(403, "ACCOUNT_SUSPENDED", "This account is suspended");
 
   // Expired tokens are useless. Revoked ones stay until they expire, because reuse detection needs them.
   await prisma.refreshToken.deleteMany({ where: { userId: user.id, expiresAt: { lt: new Date() } } });
+  await audit(req, "LOGIN", { actor: user });
   res.json(await startSession(res, user));
 });
 
@@ -139,6 +148,7 @@ authRouter.post("/reset-password", async (req, res) => {
     prisma.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
   ]);
   clearLoginFailures(req, row.user.email);
+  await audit(req, "PASSWORD_RESET", { actor: row.user });
   res.clearCookie(REFRESH_COOKIE, cookieOptions);
   res.status(204).end();
 });
@@ -158,6 +168,7 @@ authRouter.post("/change-password", requireAuth, passwordCheckLimit, async (req,
     prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
   ]);
+  await audit(req, "PASSWORD_CHANGE");
   // Every session ended above; this device gets a new one so the user stays logged in here.
   res.json(await startSession(res, user));
 });
@@ -184,20 +195,24 @@ authRouter.post("/refresh", async (req, res) => {
       data: { revokedAt: new Date() },
     });
     res.clearCookie(REFRESH_COOKIE, cookieOptions);
+    await audit(req, "TOKEN_REUSED", { actor: await prisma.user.findUnique({ where: { id: row.userId } }) });
     throw new HttpError(401, "TOKEN_REUSED", "Please log in again");
   }
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: row.userId } });
+  if (user.status === "SUSPENDED") {
+    res.clearCookie(REFRESH_COOKIE, cookieOptions);
+    throw new HttpError(403, "ACCOUNT_SUSPENDED", "This account is suspended");
+  }
   res.json(await startSession(res, user));
 });
 
 authRouter.post("/logout", async (req, res) => {
   const token: string | undefined = req.cookies?.[REFRESH_COOKIE];
-  if (token) {
-    await prisma.refreshToken.updateMany({
-      where: { tokenHash: hashToken(token), revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+  const row = token ? await prisma.refreshToken.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } }) : null;
+  if (row && !row.revokedAt) {
+    await prisma.refreshToken.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    await audit(req, "LOGOUT", { actor: row.user });
   }
   res.clearCookie(REFRESH_COOKIE, cookieOptions);
   res.status(204).end();

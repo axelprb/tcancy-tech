@@ -106,5 +106,19 @@ describe("TCancy end-to-end", () => {
         status: "CLOSED",
       });
     expect((await request(app).get("/jobs")).body.total).toBe(0);
+
+    // 9. Applicant writes a testimonial; it shows on the landing page only after an admin approves it.
+    const written = await request(app)
+      .post("/testimonials")
+      .set(auth(applicant))
+      .send({ applicationId, content: "Got my first internship through TCancy!", showName: true });
+    expect(written.status).toBe(201);
+    expect((await request(app).get("/testimonials")).body.items).toHaveLength(0);
+    await request(app).patch(`/admin/testimonials/${written.body.testimonial.id}`).set(auth(admin)).send({ status: "APPROVED" });
+    expect((await request(app).get("/testimonials")).body.items[0]).toMatchObject({ name: "budi", company: "Acme" });
+
+    // 10. Everything above left a trail for the admin.
+    const log = await request(app).get("/admin/audit-logs?action=APPLICATION_STATUS").set(auth(admin));
+    expect(log.body.items[0]).toMatchObject({ targetId: applicationId, details: { from: "SUBMITTED", to: "ACCEPTED" } });
   });
 });

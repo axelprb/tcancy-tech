@@ -1,10 +1,14 @@
+import argon2 from "argon2";
 import { Router } from "express";
 import { z } from "zod";
 import { JobType, type Prisma } from "../generated/prisma/client";
-import { parse } from "../lib/errors";
+import { audit } from "../lib/audit";
+import { HttpError, parse } from "../lib/errors";
 import { prisma } from "../lib/prisma";
 import { checkSkills } from "../lib/skills";
+import { removeFile } from "../lib/storage";
 import { requireAuth, requireRole } from "../middleware/auth";
+import { passwordCheckLimit } from "../middleware/rate-limit";
 
 export const profileRouter = Router();
 
@@ -77,4 +81,24 @@ profileRouter.put("/me/profile", requireAuth, requireRole("APPLICANT", "ALUMNI")
     include: profileInclude,
   });
   res.json({ profile: toProfile(user) });
+});
+
+const deleteBody = z.object({ password: z.string().min(1).max(128) });
+
+// Deletes the account and everything that belongs to it. Admins cannot: there must always be one.
+profileRouter.delete("/me/account", requireAuth, requireRole("APPLICANT", "ALUMNI"), passwordCheckLimit, async (req, res) => {
+  const { password } = parse(deleteBody, req.body);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, include: { documents: true } });
+  // 403, not 401: the session is fine, so the frontend must not try to refresh it.
+  if (!(await argon2.verify(user.passwordHash, password))) {
+    throw new HttpError(403, "INVALID_PASSWORD", "Password is wrong");
+  }
+
+  // ON DELETE CASCADE removes the profile, sessions, jobs (with their applications), applications, documents and
+  // testimonials. The audit log keeps its rows with an empty actor.
+  await prisma.user.delete({ where: { id: user.id } });
+  await audit(req, "ACCOUNT_DELETE", { actor: null, target: { type: "user", id: user.id }, details: { role: user.role } });
+  // The files go last: once no row points to them, a failure only leaves an unused file.
+  await Promise.all([...user.documents.map((d) => removeFile(d.path)), removeFile(user.proofPath)]);
+  res.status(204).end();
 });

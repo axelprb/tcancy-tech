@@ -15,9 +15,25 @@
     if (role === "APPLICANT") return [dashboard, ...common, { href: "/me/applications", label: "My applications" }, { href: "/documents", label: "Documents" }];
     if (role === "ALUMNI")
       return [dashboard, ...common, { href: "/my-jobs", label: "My jobs" }, { href: "/verification", label: "Verification" }];
-    if (role === "ADMIN") return [...common, { href: "/admin/alumni", label: "Alumni queue" }];
+    if (role === "ADMIN")
+      return [
+        { href: "/admin", label: "Overview" },
+        { href: "/admin/alumni", label: "Alumni" },
+        { href: "/admin/users", label: "Users" },
+        { href: "/admin/testimonials", label: "Testimonials" },
+        { href: "/admin/audit", label: "Audit log" },
+        ...common,
+      ];
     return common;
   });
+
+  // The longest matching link wins, so /admin/users marks "Users" and not "Overview" too.
+  const currentHref = $derived(
+    links
+      .map((l) => l.href)
+      .filter((href) => page.url.pathname === href || page.url.pathname.startsWith(href + "/"))
+      .sort((a, b) => b.length - a.length)[0],
+  );
 
   let open = $state(false);
 
@@ -38,9 +54,9 @@
       TCancy
     </a>
 
-    <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
+    <nav class="hidden items-center gap-1 lg:flex" aria-label="Main">
       {#each links as link (link.href)}
-        {@const current = page.url.pathname.startsWith(link.href)}
+        {@const current = link.href === currentHref}
         <a
           href={link.href}
           class="relative rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-ink
@@ -54,7 +70,7 @@
       {/each}
     </nav>
 
-    <div class="ml-auto hidden items-center gap-3 md:flex">
+    <div class="ml-auto hidden items-center gap-3 lg:flex">
       {#if auth.user}
         <a
           href="/profile"
@@ -73,7 +89,7 @@
     <Sheet.Root bind:open>
       <Sheet.Trigger>
         {#snippet child({ props })}
-          <Button variant="outline" size="icon-lg" class="ml-auto md:hidden" aria-label="Menu" {...props}><MenuIcon /></Button>
+          <Button variant="outline" size="icon-lg" class="ml-auto lg:hidden" aria-label="Menu" {...props}><MenuIcon /></Button>
         {/snippet}
       </Sheet.Trigger>
       <Sheet.Content side="right" class="w-72">

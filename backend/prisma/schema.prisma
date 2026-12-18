@@ -20,6 +20,17 @@ enum AlumniStatus {
   REJECTED
 }
 
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TestimonialStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+}
+
 enum JobType {
   FULL_TIME
   PART_TIME
@@ -60,6 +71,8 @@ model User {
   alumniStatus    AlumniStatus?
   proofPath       String?
   rejectionReason String?
+  // A suspended account cannot log in, and its open jobs are hidden.
+  status          UserStatus    @default(ACTIVE)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -70,6 +83,8 @@ model User {
   profile             Profile?
   skills              UserSkill[]
   documents           Document[]
+  auditLogs           AuditLog[]
+  testimonials        Testimonial[]
 
   @@map("users")
 }
@@ -210,6 +225,7 @@ model Application {
   job           Job                        @relation(fields: [jobId], references: [id], onDelete: Cascade)
   applicant     User                       @relation(fields: [applicantId], references: [id], onDelete: Cascade)
   history       ApplicationStatusHistory[]
+  testimonial   Testimonial?
   // NoAction is checked at the end of the statement: a used CV cannot be deleted, but deleting the whole user still works.
   cvDocument    Document                   @relation("cv", fields: [cvDocumentId], references: [id], onDelete: NoAction)
   videoDocument Document?                  @relation("video", fields: [videoDocumentId], references: [id], onDelete: SetNull)
@@ -235,4 +251,45 @@ model ApplicationStatusHistory {
 
   @@index([applicationId])
   @@map("application_status_history")
+}
+
+// Who did what, for admins. Rows are only ever added. The actor stays null for anonymous events and deleted accounts.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  // Kept on the row, so the log still says what kind of account it was after the account is gone.
+  actorRole  Role?
+  action     String
+  targetType String?
+  targetId   String?
+  ip         String?
+  // Never holds passwords, tokens, notes or a typed-in email.
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+// Written by an applicant about an accepted application. Shown on the landing page once an admin approves it.
+model Testimonial {
+  id            String            @id @default(uuid())
+  // One per application.
+  applicationId String            @unique
+  userId        String
+  content       String
+  // Only then the public sees the author's first name and the company.
+  showName      Boolean           @default(false)
+  status        TestimonialStatus @default(PENDING)
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("testimonials")
 }

@@ -4,6 +4,7 @@ export type AlumniStatus = "PENDING" | "VERIFIED" | "REJECTED";
 export type JobType = "FULL_TIME" | "PART_TIME" | "INTERNSHIP" | "CONTRACT";
 export type WorkMode = "ONSITE" | "REMOTE" | "HYBRID";
 export type ApplicationStatus = "SUBMITTED" | "REVIEWED" | "ACCEPTED" | "REJECTED";
+export type UserStatus = "ACTIVE" | "SUSPENDED";
 
 export type User = {
   id: string;
@@ -12,6 +13,7 @@ export type User = {
   role: Role;
   alumniStatus: AlumniStatus | null;
   rejectionReason: string | null;
+  status: UserStatus;
   createdAt: string;
 };
 
@@ -75,3 +77,38 @@ export type AlumniStats = {
 
 export type DocumentType = "CV" | "VIDEO";
 export type Document = { id: string; type: DocumentType; name: string; createdAt: string; inUse: boolean };
+
+export type AuditLog = {
+  id: string;
+  action: string;
+  actor: { id: string; name: string; email: string } | null;
+  actorRole: Role | null;
+  targetType: string | null;
+  targetId: string | null;
+  ip: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+export type AdminOverview = {
+  users: { byRole: Record<Role, number>; suspended: number };
+  jobs: Record<Job["status"], number>;
+  applications: Record<ApplicationStatus, number>;
+  pendingAlumni: number;
+  pendingTestimonials: number;
+};
+
+export type TestimonialStatus = "PENDING" | "APPROVED" | "HIDDEN";
+
+export type Testimonial = {
+  id: string;
+  content: string;
+  showName: boolean;
+  status: TestimonialStatus;
+  createdAt: string;
+  author: string;
+  applicationId: string;
+  job: { title: string; company: string };
+};
+
+export type PublicTestimonial = { id: string; content: string; name: string | null; company: string | null; createdAt: string };

@@ -12,6 +12,7 @@ import { dashboardRouter } from "./routes/dashboard";
 import { documentsRouter } from "./routes/documents";
 import { jobsRouter } from "./routes/jobs";
 import { profileRouter } from "./routes/profile";
+import { testimonialsRouter } from "./routes/testimonials";
 
 export const app = express();
 app.set("trust proxy", config.trustProxy);
@@ -34,6 +35,7 @@ app.use(applicationsRouter);
 app.use(profileRouter);
 app.use(dashboardRouter);
 app.use(documentsRouter);
+app.use(testimonialsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

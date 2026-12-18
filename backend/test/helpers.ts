@@ -14,7 +14,7 @@ export const PASSWORD = "Password123";
 // Empties every table, the upload folder, the email outbox and the rate limit counters, so each test starts clean.
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    "TRUNCATE users, refresh_tokens, jobs, skills, job_skills, applications RESTART IDENTITY CASCADE",
+    "TRUNCATE users, refresh_tokens, jobs, skills, job_skills, applications, audit_logs, testimonials RESTART IDENTITY CASCADE",
   );
   fs.rmSync(config.uploadDir, { recursive: true, force: true });
   outbox.length = 0;

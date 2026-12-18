@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { ApplicationStatus, type DocumentType, type Prisma } from "../generated/prisma/client";
 import { canMove } from "../lib/application-status";
+import { audit } from "../lib/audit";
 import { startOfToday } from "../lib/dates";
 import { HttpError, parse } from "../lib/errors";
 import { sendMail } from "../lib/mailer";
@@ -91,7 +92,7 @@ applicationsRouter.post("/jobs/:id/applications", requireAuth, requireRole("APPL
 
   const job = await prisma.job.findUnique({ where: { id: jobId }, include: { owner: true } });
   if (!job) throw new HttpError(404, "NOT_FOUND", "Job not found");
-  if (job.status !== "OPEN") throw new HttpError(400, "JOB_CLOSED", "This job is no longer accepting applications");
+  if (job.status !== "OPEN" || job.owner.status !== "ACTIVE") throw new HttpError(400, "JOB_CLOSED", "This job is no longer accepting applications");
   // The deadline is a whole day: applying on the deadline itself is still fine.
   if (job.deadline && job.deadline < startOfToday()) throw new HttpError(400, "JOB_CLOSED", "The deadline has passed");
 
@@ -111,6 +112,7 @@ applicationsRouter.post("/jobs/:id/applications", requireAuth, requireRole("APPL
     },
     include: applicationInclude,
   });
+  await audit(req, "APPLICATION_CREATE", { target: { type: "application", id: application.id } });
 
   await sendMail({
     to: job.owner.email,
@@ -174,6 +176,7 @@ applicationsRouter.get("/applications/:id/cv", requireAuth, async (req, res) => 
   const { id } = parse(idParams, req.params);
   const application = await findApplication(id);
   if (!canView(application, req.user!.id)) throw new HttpError(403, "FORBIDDEN", "Not your application");
+  await audit(req, "FILE_VIEW", { target: { type: "application", id }, details: { file: "CV" } });
   await sendFile(res, application.cvDocument.path);
 });
 
@@ -182,6 +185,7 @@ applicationsRouter.get("/applications/:id/video", requireAuth, async (req, res) 
   const application = await findApplication(id);
   if (!canView(application, req.user!.id)) throw new HttpError(403, "FORBIDDEN", "Not your application");
   if (!application.videoDocument) throw new HttpError(404, "NOT_FOUND", "This application has no video");
+  await audit(req, "FILE_VIEW", { target: { type: "application", id }, details: { file: "VIDEO" } });
   res.json({ url: await temporaryUrl(application.videoDocument.path) });
 });
 
@@ -211,6 +215,11 @@ applicationsRouter.patch("/applications/:id/status", requireAuth, requireRole("A
     },
     include: applicationInclude,
   });
+  // The note itself stays out of the log: it is a message to the applicant.
+  await audit(req, "APPLICATION_STATUS", {
+    target: { type: "application", id },
+    details: { from: application.status, to: body.status },
+  });
 
   const message = {
     REVIEWED: "is being reviewed",
@@ -236,5 +245,6 @@ applicationsRouter.delete("/me/applications/:id", requireAuth, requireRole("APPL
   }
 
   await prisma.application.delete({ where: { id } });
+  await audit(req, "APPLICATION_WITHDRAW", { target: { type: "application", id } });
   res.json({ id, deleted: true });
 });

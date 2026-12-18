@@ -4,9 +4,11 @@
   import { page } from "$app/state";
   import type { Skill } from "../../types/api.ts";
   import { jobTypeLabel, workModeLabel } from "../../utils/format.ts";
-  import Button from "../ui/Button.svelte";
-  import Field from "../ui/Field.svelte";
-  import { cardClass, inputClass } from "../ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
+  import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 
   let { skills }: { skills: Skill[] } = $props();
 
@@ -30,33 +32,40 @@
 
 <!-- {#key} resets the inputs when the URL changes (back button, Reset). -->
 {#key page.url.search}
-  <form onsubmit={search} class="{cardClass} space-y-4 p-5">
-    <Field label="Keyword">
-      <input class={inputClass} name="q" value={params.get("q") ?? ""} placeholder="Title, company, keyword" />
-    </Field>
-    <Field label="Type">
-      <select class={inputClass} name="type" value={params.get("type") ?? ""}>
-        <option value="">Any</option>
-        {#each Object.entries(jobTypeLabel) as [value, text] (value)}<option {value}>{text}</option>{/each}
-      </select>
-    </Field>
-    <Field label="Work mode">
-      <select class={inputClass} name="workMode" value={params.get("workMode") ?? ""}>
-        <option value="">Any</option>
-        {#each Object.entries(workModeLabel) as [value, text] (value)}<option {value}>{text}</option>{/each}
-      </select>
-    </Field>
-    <Field label="Location">
-      <input class={inputClass} name="location" value={params.get("location") ?? ""} placeholder="e.g. Surabaya" />
-    </Field>
-    <Field label="Status">
-      <select class={inputClass} name="status" value={params.get("status") ?? "OPEN"}>
-        <option value="OPEN">Open</option>
-        <option value="CLOSED">Closed</option>
-      </select>
-    </Field>
+  <Card.Root size="sm">
+    <Card.Content>
+      <form onsubmit={search} class="flex flex-col gap-4">
+        <Field.Field>
+          <Field.Label for="filter-q">Keyword</Field.Label>
+          <Input id="filter-q" name="q" value={params.get("q") ?? ""} placeholder="Title, company, keyword" />
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="filter-type">Type</Field.Label>
+          <NativeSelect.Root id="filter-type" name="type" value={params.get("type") ?? ""} class="w-full">
+            <NativeSelect.Option value="">Any</NativeSelect.Option>
+            {#each Object.entries(jobTypeLabel) as [value, text] (value)}<NativeSelect.Option {value}>{text}</NativeSelect.Option>{/each}
+          </NativeSelect.Root>
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="filter-mode">Work mode</Field.Label>
+          <NativeSelect.Root id="filter-mode" name="workMode" value={params.get("workMode") ?? ""} class="w-full">
+            <NativeSelect.Option value="">Any</NativeSelect.Option>
+            {#each Object.entries(workModeLabel) as [value, text] (value)}<NativeSelect.Option {value}>{text}</NativeSelect.Option>{/each}
+          </NativeSelect.Root>
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="filter-location">Location</Field.Label>
+          <Input id="filter-location" name="location" value={params.get("location") ?? ""} placeholder="e.g. Surabaya" />
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="filter-status">Status</Field.Label>
+          <NativeSelect.Root id="filter-status" name="status" value={params.get("status") ?? "OPEN"} class="w-full">
+            <NativeSelect.Option value="OPEN">Open</NativeSelect.Option>
+            <NativeSelect.Option value="CLOSED">Closed</NativeSelect.Option>
+          </NativeSelect.Root>
+        </Field.Field>
     <fieldset>
-      <legend class="text-sm font-medium">Skills <span class="font-normal text-muted">(must have all)</span></legend>
+      <legend class="text-sm font-medium">Skills <span class="font-normal text-muted-foreground">(must have all)</span></legend>
       <div class="mt-2 flex max-h-44 flex-wrap gap-1.5 overflow-y-auto">
         {#each skills as skill (skill.id)}
           <label class="cursor-pointer">
@@ -78,8 +87,10 @@
       </div>
     </fieldset>
     <div class="flex gap-2">
-      <Button type="submit" class="flex-1">Search</Button>
-      <Button variant="secondary" href="/jobs">Reset</Button>
+      <Button size="lg" type="submit" class="flex-1">Search</Button>
+      <Button size="lg" variant="outline" href="/jobs">Reset</Button>
     </div>
-  </form>
+      </form>
+    </Card.Content>
+  </Card.Root>
 {/key}

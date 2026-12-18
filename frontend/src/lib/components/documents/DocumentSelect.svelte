@@ -3,8 +3,9 @@
   import type { Document, DocumentType } from "../../types/api.ts";
   import { documentRules } from "../../utils/documents.ts";
   import { reveal } from "../../utils/motion.ts";
-  import Field from "../ui/Field.svelte";
-  import { fileInputClass, inputClass } from "../ui/styles.ts";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
+  import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 
   type Props = {
     type: DocumentType;
@@ -20,23 +21,29 @@
   const full = $derived(documents.length >= rules.max);
 </script>
 
-<Field {label} hint={documents.length || optional ? undefined : `${rules.formats}, up to ${rules.maxMb} MB`}>
+<Field.Field>
+  <Field.Label for="document-{type}">{label}</Field.Label>
   {#if documents.length || optional}
-    <select class={inputClass} bind:value={selected}>
-      {#if optional}<option value="">No video</option>{/if}
-      {#each documents as doc (doc.id)}<option value={doc.id}>{doc.name}</option>{/each}
-      {#if !full}<option value="new">Upload a new file…</option>{/if}
-    </select>
+    <NativeSelect.Root id="document-{type}" bind:value={selected} class="w-full">
+      {#if optional}<NativeSelect.Option value="">No video</NativeSelect.Option>{/if}
+      {#each documents as doc (doc.id)}<NativeSelect.Option value={doc.id}>{doc.name}</NativeSelect.Option>{/each}
+      {#if !full}<NativeSelect.Option value="new">Upload a new file…</NativeSelect.Option>{/if}
+    </NativeSelect.Root>
   {:else}
-    {@render picker()}
+    {@render picker(`document-${type}`)}
+    <Field.Description>{rules.formats}, up to {rules.maxMb} MB</Field.Description>
   {/if}
-</Field>
+</Field.Field>
 {#if (documents.length || optional) && selected === "new"}
   <div transition:reveal>
-    <Field label="New {type === 'CV' ? 'CV' : 'video'}" hint="{rules.formats}, up to {rules.maxMb} MB">{@render picker()}</Field>
+    <Field.Field>
+      <Field.Label for="document-{type}-new">New {type === "CV" ? "CV" : "video"}</Field.Label>
+      {@render picker(`document-${type}-new`)}
+      <Field.Description>{rules.formats}, up to {rules.maxMb} MB</Field.Description>
+    </Field.Field>
   </div>
 {/if}
 
-{#snippet picker()}
-  <input class={fileInputClass} type="file" accept={rules.accept} required onchange={(e) => (file = e.currentTarget.files?.[0])} />
+{#snippet picker(id: string)}
+  <Input {id} type="file" accept={rules.accept} required onchange={(e) => (file = e.currentTarget.files?.[0])} />
 {/snippet}

@@ -2,7 +2,9 @@
   import "../app.css";
   import { afterNavigate, onNavigate } from "$app/navigation";
   import favicon from "#lib/assets/favicon.svg";
+  import ConfirmDialog from "#lib/components/layout/ConfirmDialog.svelte";
   import NavProgress from "#lib/components/layout/NavProgress.svelte";
+  import { Toaster } from "#lib/components/ui/sonner/index.js";
   import { setRouteChanging } from "#lib/utils/motion.ts";
   import { prefersReducedMotion } from "svelte/motion";
   import type { LayoutProps } from "./$types";
@@ -16,10 +18,13 @@
     // A filter, tab or page link keeps the route: cross-fade only, so the page does not jump.
     document.documentElement.dataset.nav = navigation.from?.route.id === navigation.to?.route.id ? "same" : "page";
     return new Promise((resolve) => {
-      document.startViewTransition(async () => {
-        resolve();
-        await navigation.complete;
-      });
+      // A resize mid-transition aborts it; the page still updates, so drop the rejection.
+      document
+        .startViewTransition(async () => {
+          resolve();
+          await navigation.complete;
+        })
+        .ready.catch(() => {});
     });
   });
   afterNavigate(() => setRouteChanging(false));
@@ -31,3 +36,5 @@
 
 <NavProgress />
 {@render children()}
+<ConfirmDialog />
+<Toaster position="bottom-center" />

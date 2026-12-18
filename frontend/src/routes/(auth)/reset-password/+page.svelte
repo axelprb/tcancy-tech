@@ -2,9 +2,11 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { api, fieldErrors } from "#lib/api/client.ts";
-  import Button from "#lib/components/ui/Button.svelte";
-  import Field from "#lib/components/ui/Field.svelte";
-  import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
+  import { Spinner } from "#lib/components/ui/spinner/index.js";
   import { auth } from "#lib/state/auth.svelte.ts";
   import { reveal } from "#lib/utils/motion.ts";
 
@@ -38,30 +40,49 @@
 
 <svelte:head><title>New password · TCancy</title></svelte:head>
 
-<div class="{cardClass} p-8">
+<Card.Root>
   {#if done}
-    <div role="status">
-      <h1 class="text-2xl font-medium tracking-tight">Password changed</h1>
-      <p class="mt-1 mb-6 text-sm text-muted">You were logged out on every device. Log in with your new password.</p>
-    </div>
-    <Button block href="/login">Log in</Button>
+    <Card.Header role="status">
+      <Card.Title><h1 class="text-2xl font-medium tracking-tight">Password changed</h1></Card.Title>
+      <Card.Description>You were logged out on every device. Log in with your new password.</Card.Description>
+    </Card.Header>
+    <Card.Content><Button class="w-full" size="lg" href="/login">Log in</Button></Card.Content>
   {:else if !token}
-    <h1 class="text-2xl font-medium tracking-tight">This link is incomplete</h1>
-    <p class="mt-1 mb-6 text-sm text-muted">Open the full link from your email, or request a new one.</p>
-    <Button block href="/forgot-password">Request a new link</Button>
+    <Card.Header>
+      <Card.Title><h1 class="text-2xl font-medium tracking-tight">This link is incomplete</h1></Card.Title>
+      <Card.Description>Open the full link from your email, or request a new one.</Card.Description>
+    </Card.Header>
+    <Card.Content><Button class="w-full" size="lg" href="/forgot-password">Request a new link</Button></Card.Content>
   {:else}
-    <h1 class="text-2xl font-medium tracking-tight">Choose a new password</h1>
-    <p class="mt-1 mb-6 text-sm text-muted">This logs you out on every device.</p>
-    <form onsubmit={submit} class="space-y-4">
-      <Field label="New password" error={errors.password} hint="At least 8 characters, with a letter and a number.">
-        <input class={inputClass} type="password" bind:value={password} required minlength="8" autocomplete="new-password" />
-      </Field>
-      {#if error}
-        <p class="text-sm text-red-600" role="alert" transition:reveal>
-          {error}. <a href="/forgot-password" class="font-medium underline">Request a new link</a>
-        </p>
-      {/if}
-      <Button type="submit" block disabled={busy}>{busy ? "Saving…" : "Change password"}</Button>
-    </form>
+    <Card.Header>
+      <Card.Title><h1 class="text-2xl font-medium tracking-tight">Choose a new password</h1></Card.Title>
+      <Card.Description>This logs you out on every device.</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <form onsubmit={submit} class="flex flex-col gap-5">
+        <Field.Field data-invalid={!!errors.password}>
+          <Field.Label for="reset-password">New password</Field.Label>
+          <Input
+            id="reset-password"
+            type="password"
+            bind:value={password}
+            required
+            minlength={8}
+            autocomplete="new-password"
+            aria-invalid={!!errors.password}
+          />
+          {#if errors.password}<Field.Error>{errors.password}</Field.Error>
+          {:else}<Field.Description>At least 8 characters, with a letter and a number.</Field.Description>{/if}
+        </Field.Field>
+        {#if error}
+          <p class="text-sm text-destructive" role="alert" transition:reveal>
+            {error}. <a href="/forgot-password" class="font-medium underline">Request a new link</a>
+          </p>
+        {/if}
+        <Button class="w-full" size="lg" type="submit" disabled={busy}>
+          {#if busy}<Spinner />{/if}{busy ? "Saving…" : "Change password"}
+        </Button>
+      </form>
+    </Card.Content>
   {/if}
-</div>
+</Card.Root>

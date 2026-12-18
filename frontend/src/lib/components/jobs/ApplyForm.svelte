@@ -5,9 +5,10 @@
   import type { Document, DocumentType } from "../../types/api.ts";
   import { uploadDocument } from "../../utils/documents.ts";
   import DocumentSelect from "../documents/DocumentSelect.svelte";
-  import Button from "../ui/Button.svelte";
-  import Field from "../ui/Field.svelte";
-  import { inputClass } from "../ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Spinner } from "#lib/components/ui/spinner/index.js";
+  import { Textarea } from "#lib/components/ui/textarea/index.js";
   import { reveal } from "../../utils/motion.ts";
 
   let { jobId, documents, onApplied }: { jobId: string; documents: Document[]; onApplied: () => void } = $props();
@@ -53,12 +54,14 @@
   }
 </script>
 
-<form onsubmit={apply} class="space-y-4">
+<form onsubmit={apply} class="flex flex-col gap-5">
   <DocumentSelect type="CV" label="CV" documents={ofType("CV")} bind:selected={cv} bind:file={cvFile} />
   <DocumentSelect type="VIDEO" label="Introduction video" documents={ofType("VIDEO")} optional bind:selected={video} bind:file={videoFile} />
-  <Field label="Cover note" hint="Optional, up to 2000 characters">
-    <textarea class={inputClass} bind:value={coverNote} rows="5" maxlength="2000"></textarea>
-  </Field>
-  {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
-  <Button type="submit" block disabled={!!step}>{step || "Send application"}</Button>
+  <Field.Field>
+    <Field.Label for="apply-note">Cover note</Field.Label>
+    <Textarea id="apply-note" bind:value={coverNote} class="min-h-28" maxlength={2000} />
+    <Field.Description>Optional, up to 2000 characters</Field.Description>
+  </Field.Field>
+  {#if error}<p class="text-sm text-destructive" role="alert" transition:reveal>{error}</p>{/if}
+  <Button class="w-full" size="lg" type="submit" disabled={!!step}>{#if step}<Spinner />{/if}{step || "Send application"}</Button>
 </form>

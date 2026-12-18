@@ -22,7 +22,7 @@
       aria-current={current === o.value ? "page" : undefined}
       class="relative rounded-lg px-3 py-1.5 font-medium transition {current === o.value
         ? 'text-white'
-        : 'text-muted hover:bg-surface hover:text-ink'}"
+        : 'text-muted-foreground hover:bg-surface hover:text-ink'}"
     >
       <!-- One named pill behind the active tab: the page transition slides it to the new tab. -->
       {#if current === o.value}<span class="absolute inset-0 rounded-lg bg-brand [view-transition-name:status-tab]"></span>{/if}

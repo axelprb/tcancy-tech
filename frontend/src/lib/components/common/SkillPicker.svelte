@@ -7,7 +7,7 @@
 </script>
 
 <fieldset>
-  <legend class="text-sm font-medium">Skills <span class="font-normal text-muted">(up to 20)</span></legend>
+  <legend class="text-sm font-medium">Skills <span class="font-normal text-muted-foreground">(up to 20)</span></legend>
   <div class="mt-2 flex flex-wrap gap-1.5">
     {#each skills as skill (skill.id)}
       <label class="cursor-pointer">

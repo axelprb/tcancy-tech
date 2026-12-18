@@ -3,9 +3,13 @@
   import { api } from "../../api/client.ts";
   import type { Application } from "../../types/api.ts";
   import { applicationStatusLabel, nextStatuses } from "../../utils/format.ts";
-  import Button from "../ui/Button.svelte";
-  import Field from "../ui/Field.svelte";
-  import { inputClass } from "../ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Collapsible from "#lib/components/ui/collapsible/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import * as NativeSelect from "#lib/components/ui/native-select/index.js";
+  import { Spinner } from "#lib/components/ui/spinner/index.js";
+  import { Textarea } from "#lib/components/ui/textarea/index.js";
+  import { confirmAction } from "../../state/confirm.svelte.ts";
   import { reveal } from "../../utils/motion.ts";
 
   let { application, onUpdated }: { application: Application; onUpdated: () => Promise<void> } = $props();
@@ -18,7 +22,8 @@
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
     const body = Object.fromEntries(new FormData(form));
-    if (body.status === "REJECTED" && !confirm(`Reject ${application.applicant.name}? This cannot be undone.`)) return;
+    const name = application.applicant.name;
+    if (body.status === "REJECTED" && !(await confirmAction(`Reject ${name}?`, `${name} gets an email. This cannot be undone.`, "Reject"))) return;
     busy = true;
     error = "";
     try {
@@ -34,23 +39,31 @@
   }
 </script>
 
-<details bind:open class="mt-4 border-t border-line pt-4">
-  <summary class="w-fit cursor-pointer text-sm font-medium text-brand">Update status</summary>
-  <form onsubmit={submit} class="mt-4 grid gap-4 sm:grid-cols-[12rem_1fr]">
-    <Field label="New status">
-      <select class={inputClass} name="status" required>
-        <option value="">Choose a status</option>
-        {#each nextStatuses[application.status] as status (status)}
-          <option value={status}>{applicationStatusLabel[status]}</option>
-        {/each}
-      </select>
-    </Field>
-    <Field label="Note to the applicant" hint="Optional, up to 500 characters. Sent by email and shown in their timeline.">
-      <textarea class={inputClass} name="note" rows="2" maxlength="500"></textarea>
-    </Field>
-    <div class="sm:col-start-2">
-      {#if error}<p class="mb-3 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
-      <Button type="submit" size="sm" disabled={busy}>{busy ? "Saving…" : "Save and email"}</Button>
+<Collapsible.Root bind:open class="mt-4 border-t pt-4">
+  <Collapsible.Trigger class="w-fit cursor-pointer text-sm font-medium text-brand">Update status</Collapsible.Trigger>
+  <Collapsible.Content>
+    <!-- global: the content is mounted by the Collapsible, not by a block in this file. -->
+    <div transition:reveal|global>
+      <form onsubmit={submit} class="grid gap-4 pt-4 sm:grid-cols-[12rem_1fr]">
+        <Field.Field>
+          <Field.Label for="status-{application.id}">New status</Field.Label>
+          <NativeSelect.Root id="status-{application.id}" name="status" required class="w-full">
+            <NativeSelect.Option value="">Choose a status</NativeSelect.Option>
+            {#each nextStatuses[application.status] as status (status)}
+              <NativeSelect.Option value={status}>{applicationStatusLabel[status]}</NativeSelect.Option>
+            {/each}
+          </NativeSelect.Root>
+        </Field.Field>
+        <Field.Field>
+          <Field.Label for="note-{application.id}">Note to the applicant</Field.Label>
+          <Textarea id="note-{application.id}" name="note" maxlength={500} />
+          <Field.Description>Optional, up to 500 characters. Sent by email and shown in their timeline.</Field.Description>
+        </Field.Field>
+        <div class="sm:col-start-2">
+          {#if error}<p class="mb-3 text-sm text-destructive" role="alert" transition:reveal>{error}</p>{/if}
+          <Button type="submit" disabled={busy}>{#if busy}<Spinner />{/if}{busy ? "Saving…" : "Save and email"}</Button>
+        </div>
+      </form>
     </div>
-  </form>
-</details>
+  </Collapsible.Content>
+</Collapsible.Root>

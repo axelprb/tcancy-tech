@@ -1,8 +1,10 @@
 <script lang="ts">
   import { api } from "#lib/api/client.ts";
-  import Button from "#lib/components/ui/Button.svelte";
-  import Field from "#lib/components/ui/Field.svelte";
-  import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
+  import { Spinner } from "#lib/components/ui/spinner/index.js";
   import { reveal } from "#lib/utils/motion.ts";
 
   let email = $state("");
@@ -27,27 +29,34 @@
 
 <svelte:head><title>Forgot password · TCancy</title></svelte:head>
 
-<div class="{cardClass} p-8">
+<Card.Root>
   {#if sent}
-    <div role="status">
-      <h1 class="text-2xl font-medium tracking-tight">Check your email</h1>
-      <p class="mt-2 text-sm text-muted">
-        If <span class="font-medium break-all text-ink">{email}</span> is registered, a link to choose a new password is on its way.
+    <Card.Header role="status">
+      <Card.Title><h1 class="text-2xl font-medium tracking-tight">Check your email</h1></Card.Title>
+      <Card.Description>
+        If <span class="font-medium break-all text-foreground">{email}</span> is registered, a link to choose a new password is on its way.
         It expires in 30 minutes. Check your spam folder too.
-      </p>
-    </div>
+      </Card.Description>
+    </Card.Header>
   {:else}
-    <h1 class="text-2xl font-medium tracking-tight">Forgot your password?</h1>
-    <p class="mt-1 mb-6 text-sm text-muted">Enter your account email and we send you a link to choose a new one.</p>
-    <form onsubmit={submit} class="space-y-4">
-      <Field label="Email">
-        <input class={inputClass} type="email" bind:value={email} required autocomplete="email" />
-      </Field>
-      {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
-      <Button type="submit" block disabled={busy}>{busy ? "Sending…" : "Send link"}</Button>
-    </form>
+    <Card.Header>
+      <Card.Title><h1 class="text-2xl font-medium tracking-tight">Forgot your password?</h1></Card.Title>
+      <Card.Description>Enter your account email and we send you a link to choose a new one.</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <form onsubmit={submit} class="flex flex-col gap-5">
+        <Field.Field>
+          <Field.Label for="forgot-email">Email</Field.Label>
+          <Input id="forgot-email" type="email" bind:value={email} required autocomplete="email" />
+        </Field.Field>
+        {#if error}<p class="text-sm text-destructive" role="alert" transition:reveal>{error}</p>{/if}
+        <Button class="w-full" size="lg" type="submit" disabled={busy}>
+          {#if busy}<Spinner />{/if}{busy ? "Sending…" : "Send link"}
+        </Button>
+      </form>
+    </Card.Content>
   {/if}
-  <p class="mt-6 text-center text-sm text-muted">
+  <Card.Footer class="justify-center text-sm">
     <a href="/login" class="font-medium text-brand hover:underline">Back to log in</a>
-  </p>
-</div>
+  </Card.Footer>
+</Card.Root>

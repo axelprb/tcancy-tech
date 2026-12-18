@@ -2,9 +2,11 @@
   import type { Application, ApplicationStatus, MatchedJob } from "../../types/api.ts";
   import { applicationStatusLabel, applicationStatusTone, date } from "../../utils/format.ts";
   import JobCard from "../jobs/JobCard.svelte";
-  import Badge from "../ui/Badge.svelte";
-  import Button from "../ui/Button.svelte";
-  import { cardClass } from "../ui/styles.ts";
+  import { Badge } from "#lib/components/ui/badge/index.js";
+  import { badgeTone } from "#lib/components/common/badge-tones.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Empty from "#lib/components/ui/empty/index.js";
   import StatCard from "./StatCard.svelte";
 
   type Props = { counts: Record<ApplicationStatus, number>; recent: Application[]; matches: MatchedJob[]; hasSkills: boolean };
@@ -28,16 +30,20 @@
       {#each matches as job (job.id)}<JobCard {job} matched={job.matchedSkills} />{/each}
     </div>
   {:else}
-    <div class="{cardClass} p-8 text-center">
+    <Empty.Root class="rounded-xl border bg-card">
       {#if hasSkills}
-        <p class="font-medium">No matching jobs right now</p>
-        <p class="mt-1 text-sm text-muted">New openings that ask for your skills show up here.</p>
+        <Empty.Header>
+          <Empty.Title>No matching jobs right now</Empty.Title>
+          <Empty.Description>New openings that ask for your skills show up here.</Empty.Description>
+        </Empty.Header>
       {:else}
-        <p class="font-medium">Add your skills to see matching jobs</p>
-        <p class="mt-1 mb-5 text-sm text-muted">We compare them with what each opening asks for.</p>
-        <Button href="/profile">Add skills</Button>
+        <Empty.Header>
+          <Empty.Title>Add your skills to see matching jobs</Empty.Title>
+          <Empty.Description>We compare them with what each opening asks for.</Empty.Description>
+        </Empty.Header>
+        <Empty.Content><Button size="lg" href="/profile">Add skills</Button></Empty.Content>
       {/if}
-    </div>
+    </Empty.Root>
   {/if}
 </section>
 
@@ -47,16 +53,18 @@
       <h2 class="text-xl font-medium tracking-tight">Latest applications</h2>
       <a href="/me/applications" class="text-sm font-medium text-brand hover:underline">See all</a>
     </div>
-    <ul class="{cardClass} divide-y divide-line">
+    <Card.Root class="gap-0 py-0">
+    <ul class="divide-y">
       {#each recent as app (app.id)}
         <li class="flex flex-wrap items-center gap-3 px-5 py-4">
           <div class="min-w-0 flex-1 basis-48">
             <a href="/me/applications/{app.id}" class="font-medium hover:text-brand">{app.job.title}</a>
-            <p class="text-sm text-muted">{app.job.company} · Applied {date(app.createdAt)}</p>
+            <p class="text-sm text-muted-foreground">{app.job.company} · Applied {date(app.createdAt)}</p>
           </div>
-          <Badge tone={applicationStatusTone[app.status]}>{applicationStatusLabel[app.status]}</Badge>
+          <Badge variant="secondary" class={badgeTone[applicationStatusTone[app.status]]}>{applicationStatusLabel[app.status]}</Badge>
         </li>
       {/each}
     </ul>
+    </Card.Root>
   </section>
 {/if}

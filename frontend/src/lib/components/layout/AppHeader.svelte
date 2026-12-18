@@ -2,8 +2,9 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { auth, logout } from "../../state/auth.svelte.ts";
-  import { reveal } from "../../utils/motion.ts";
-  import Button from "../ui/Button.svelte";
+  import * as Sheet from "#lib/components/ui/sheet/index.js";
+  import MenuIcon from "@lucide/svelte/icons/menu";
+  import { Button } from "#lib/components/ui/button/index.js";
 
   type Link = { href: string; label: string };
 
@@ -42,7 +43,7 @@
         {@const current = page.url.pathname.startsWith(link.href)}
         <a
           href={link.href}
-          class="relative rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:text-ink
+          class="relative rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-ink
             aria-[current=page]:text-brand"
           aria-current={current ? "page" : undefined}
         >
@@ -57,46 +58,41 @@
       {#if auth.user}
         <a
           href="/profile"
-          class="max-w-48 truncate text-sm text-muted transition hover:text-ink aria-[current=page]:text-brand"
+          class="max-w-48 truncate text-sm text-muted-foreground transition hover:text-ink aria-[current=page]:text-brand"
           aria-label="Profile of {auth.user.name}"
           aria-current={page.url.pathname === "/profile" ? "page" : undefined}>{auth.user.name}</a
         >
-        <Button variant="secondary" size="sm" onclick={onLogout}>Log out</Button>
+        <Button variant="outline" onclick={onLogout}>Log out</Button>
       {:else}
-        <Button variant="ghost" size="sm" href="/login">Log in</Button>
-        <Button size="sm" href="/register">Sign up</Button>
+        <Button variant="ghost" href="/login">Log in</Button>
+        <Button href="/register">Sign up</Button>
       {/if}
     </div>
 
-    <button
-      class="ml-auto grid size-10 place-items-center rounded-lg border border-line md:hidden"
-      aria-label="Menu"
-      aria-expanded={open}
-      onclick={() => (open = !open)}
-    >
-      <svg viewBox="0 0 18 18" class="size-4" aria-hidden="true">
-        <path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-      </svg>
-    </button>
-  </div>
-
-  {#if open}
     <!-- Mobile menu: closes on any link tap. -->
-    <nav class="border-t border-line px-4 py-3 md:hidden" aria-label="Mobile" transition:reveal>
-      <div class="flex flex-col gap-1" role="presentation" onclick={() => (open = false)}>
-        {#each links as link (link.href)}
-          <a href={link.href} class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">{link.label}</a>
-        {/each}
-        {#if auth.user}
-          <a href="/profile" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">Profile</a>
-          <button class="rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-surface" onclick={onLogout}>
-            Log out ({auth.user.name})
-          </button>
-        {:else}
-          <a href="/login" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">Log in</a>
-          <a href="/register" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">Sign up</a>
-        {/if}
-      </div>
-    </nav>
-  {/if}
+    <Sheet.Root bind:open>
+      <Sheet.Trigger>
+        {#snippet child({ props })}
+          <Button variant="outline" size="icon-lg" class="ml-auto md:hidden" aria-label="Menu" {...props}><MenuIcon /></Button>
+        {/snippet}
+      </Sheet.Trigger>
+      <Sheet.Content side="right" class="w-72">
+        <Sheet.Header><Sheet.Title>Menu</Sheet.Title></Sheet.Header>
+        <nav class="flex flex-col gap-1 px-4" aria-label="Mobile" onclick={() => (open = false)} role="presentation">
+          {#each links as link (link.href)}
+            <a href={link.href} class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted">{link.label}</a>
+          {/each}
+          {#if auth.user}
+            <a href="/profile" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted">Profile</a>
+            <button class="rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-muted" onclick={onLogout}>
+              Log out ({auth.user.name})
+            </button>
+          {:else}
+            <a href="/login" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted">Log in</a>
+            <a href="/register" class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted">Sign up</a>
+          {/if}
+        </nav>
+      </Sheet.Content>
+    </Sheet.Root>
+  </div>
 </header>

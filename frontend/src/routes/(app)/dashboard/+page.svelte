@@ -10,7 +10,7 @@
 <svelte:head><title>Dashboard · TCancy</title></svelte:head>
 
 <h1 class="text-3xl font-medium tracking-tight">Dashboard</h1>
-<p class="mt-1 mb-8 text-muted">
+<p class="mt-1 mb-8 text-muted-foreground">
   Hi {auth.user?.name},
   {data.alumni ? "here is how your job posts are doing." : "here is where your applications stand."}
 </p>

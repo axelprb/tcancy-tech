@@ -2,9 +2,11 @@
   import { auth } from "../../state/auth.svelte.ts";
   import type { AlumniStats, MyJob } from "../../types/api.ts";
   import { date } from "../../utils/format.ts";
-  import Badge from "../ui/Badge.svelte";
-  import Button from "../ui/Button.svelte";
-  import { cardClass } from "../ui/styles.ts";
+  import { Badge } from "#lib/components/ui/badge/index.js";
+  import { badgeTone } from "#lib/components/common/badge-tones.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Empty from "#lib/components/ui/empty/index.js";
   import StatCard from "./StatCard.svelte";
 
   let { stats, jobs }: { stats: AlumniStats; jobs: MyJob[] } = $props();
@@ -14,7 +16,7 @@
 {#if !verified}
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5">
     <p class="text-sm text-amber-900">Your account needs alumni verification before you can post jobs.</p>
-    <Button size="sm" href="/verification">Go to verification</Button>
+    <Button href="/verification">Go to verification</Button>
   </div>
 {/if}
 
@@ -31,25 +33,29 @@
     {#if jobs.length}<a href="/my-jobs" class="text-sm font-medium text-brand hover:underline">See all</a>{/if}
   </div>
   {#if jobs.length}
-    <ul class="{cardClass} divide-y divide-line">
+    <Card.Root class="gap-0 py-0">
+    <ul class="divide-y">
       {#each jobs as job (job.id)}
         <li class="flex flex-wrap items-center gap-3 px-5 py-4">
           <div class="min-w-0 flex-1 basis-48">
             <a href="/jobs/{job.id}" class="font-medium hover:text-brand">{job.title}</a>
-            <p class="text-sm text-muted">{job.company} · Posted {date(job.createdAt)}</p>
+            <p class="text-sm text-muted-foreground">{job.company} · Posted {date(job.createdAt)}</p>
           </div>
-          {#if job.status === "CLOSED"}<Badge>Closed</Badge>{/if}
-          <Button variant="secondary" size="sm" href="/my-jobs/{job.id}/applicants">
+          {#if job.status === "CLOSED"}<Badge variant="secondary" class={badgeTone.neutral}>Closed</Badge>{/if}
+          <Button variant="outline" href="/my-jobs/{job.id}/applicants">
             {job.applicationCount} applicant{job.applicationCount === 1 ? "" : "s"}
           </Button>
         </li>
       {/each}
     </ul>
+    </Card.Root>
   {:else}
-    <div class="{cardClass} p-8 text-center">
-      <p class="font-medium">You have not posted a job yet</p>
-      <p class="mt-1 text-sm text-muted">Your openings and their applicants show up here.</p>
-      {#if verified}<Button href="/my-jobs/new" class="mt-5">Post a job</Button>{/if}
-    </div>
+    <Empty.Root class="rounded-xl border bg-card">
+      <Empty.Header>
+        <Empty.Title>You have not posted a job yet</Empty.Title>
+        <Empty.Description>Your openings and their applicants show up here.</Empty.Description>
+      </Empty.Header>
+      {#if verified}<Empty.Content><Button size="lg" href="/my-jobs/new">Post a job</Button></Empty.Content>{/if}
+    </Empty.Root>
   {/if}
 </section>

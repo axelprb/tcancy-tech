@@ -4,8 +4,12 @@
   import type { Document, DocumentType } from "../../types/api.ts";
   import { documentRules, uploadDocument } from "../../utils/documents.ts";
   import { date } from "../../utils/format.ts";
-  import Button from "../ui/Button.svelte";
-  import { cardClass, fileInputClass } from "../ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
+  import { Spinner } from "#lib/components/ui/spinner/index.js";
+  import { confirmAction } from "../../state/confirm.svelte.ts";
   import VideoButton from "./VideoButton.svelte";
   import { move, reveal } from "../../utils/motion.ts";
 
@@ -35,34 +39,36 @@
     if (file) run(() => uploadDocument(type, file)).then(() => (input.value = ""));
   }
 
-  const remove = (doc: Document) =>
-    confirm(`Delete "${doc.name}"?${type === "VIDEO" ? " Job owners can no longer watch it." : ""}`) &&
-    run(() => api(`/me/documents/${doc.id}`, { method: "DELETE" }));
+  async function remove(doc: Document) {
+    const note = type === "VIDEO" ? "Job owners can no longer watch it." : "This cannot be undone.";
+    if (await confirmAction(`Delete "${doc.name}"?`, note, "Delete")) run(() => api(`/me/documents/${doc.id}`, { method: "DELETE" }));
+  }
 </script>
 
-<section class="{cardClass} p-6 sm:p-8">
-  <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="text-lg font-medium">{title}</h2>
-    <span class="text-sm text-muted">{documents.length} of {rules.max}</span>
-  </div>
-  <p class="mt-1 text-sm text-muted">{text}</p>
+<Card.Root>
+  <Card.Header>
+    <Card.Title><h2 class="text-lg font-medium">{title}</h2></Card.Title>
+    <Card.Description>{text}</Card.Description>
+    <Card.Action class="text-sm text-muted-foreground">{documents.length} of {rules.max}</Card.Action>
+  </Card.Header>
+  <Card.Content class="gap-5">
 
   {#if documents.length}
-    <ul class="mt-5 divide-y divide-line border-y border-line">
+    <ul class="divide-y border-y">
       {#each documents as doc (doc.id)}
         <li animate:move transition:reveal class="flex flex-wrap items-center gap-3 py-4">
           <div class="min-w-0 flex-1 basis-48">
             <p class="truncate font-medium" title={doc.name}>{doc.name}</p>
-            <p class="text-sm text-muted">Added {date(doc.createdAt)}{doc.inUse ? " · Used in an application" : ""}</p>
+            <p class="text-sm text-muted-foreground">Added {date(doc.createdAt)}{doc.inUse ? " · Used in an application" : ""}</p>
           </div>
           <div class="flex gap-2">
             {#if type === "VIDEO"}
               <VideoButton path="/me/documents/{doc.id}/link" title={doc.name} />
             {:else}
-              <Button variant="secondary" size="sm" onclick={() => run(() => openLink(`/me/documents/${doc.id}/link`))}>Open</Button>
+              <Button variant="outline" onclick={() => run(() => openLink(`/me/documents/${doc.id}/link`))}>Open</Button>
             {/if}
             {#if !doc.inUse}
-              <Button variant="ghost" size="sm" class="text-red-600" disabled={busy} onclick={() => remove(doc)}>Delete</Button>
+              <Button variant="destructive" disabled={busy} onclick={() => remove(doc)}>Delete</Button>
             {/if}
           </div>
         </li>
@@ -71,12 +77,13 @@
   {/if}
 
   {#if documents.length < rules.max}
-    <label class="mt-5 block text-sm font-medium">
-      Upload a file
-      <input class="{fileInputClass} mt-1.5" type="file" accept={rules.accept} disabled={busy} onchange={upload} />
-      <span class="mt-1 block text-xs font-normal text-muted">{rules.formats}, up to {rules.maxMb} MB. Uploads as soon as you choose it.</span>
-    </label>
+    <Field.Field>
+      <Field.Label for="upload-{type}">Upload a file</Field.Label>
+      <Input id="upload-{type}" type="file" accept={rules.accept} disabled={busy} onchange={upload} />
+      <Field.Description>{rules.formats}, up to {rules.maxMb} MB. Uploads as soon as you choose it.</Field.Description>
+    </Field.Field>
   {/if}
-  {#if busy}<p class="mt-3 text-sm text-muted" role="status" transition:reveal>Working…</p>{/if}
-  {#if error}<p class="mt-3 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
-</section>
+  {#if busy}<p class="flex items-center gap-2 text-sm text-muted-foreground" role="status" transition:reveal><Spinner />Working…</p>{/if}
+  {#if error}<p class="text-sm text-destructive" role="alert" transition:reveal>{error}</p>{/if}
+  </Card.Content>
+</Card.Root>

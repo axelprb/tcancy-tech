@@ -1,8 +1,8 @@
 <!-- Portal: the first screen. Wordmark + Get started + the electric HMTC mark; the button plays an exit and opens /home. -->
 <script lang="ts">
   import mark from "#lib/assets/hmtc-mark.svg";
-  import ElectricLogo from "#lib/components/ui/ElectricLogo.svelte";
-  import SpecularButton from "#lib/components/ui/SpecularButton.svelte";
+  import ElectricLogo from "#lib/components/common/ElectricLogo.svelte";
+  import SpecularButton from "#lib/components/common/SpecularButton.svelte";
 
   const letters = [..."TCancy"];
   let leaving = $state(false);

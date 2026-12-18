@@ -12,7 +12,7 @@
 <div class="mx-auto max-w-3xl space-y-6">
   <div>
     <h1 class="text-3xl font-medium tracking-tight">Documents</h1>
-    <p class="mt-1 text-muted">Only you and the owners of jobs you apply to can open these files.</p>
+    <p class="mt-1 text-muted-foreground">Only you and the owners of jobs you apply to can open these files.</p>
   </div>
   <DocumentSection
     type="CV"

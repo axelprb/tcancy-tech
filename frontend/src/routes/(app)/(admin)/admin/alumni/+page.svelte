@@ -2,11 +2,15 @@
   import { invalidate } from "$app/navigation";
   import { page } from "$app/state";
   import { api, fieldErrors, openFile } from "#lib/api/client.ts";
-  import Badge from "#lib/components/ui/Badge.svelte";
-  import Button from "#lib/components/ui/Button.svelte";
-  import Pagination from "#lib/components/ui/Pagination.svelte";
-  import StatusTabs from "#lib/components/ui/StatusTabs.svelte";
-  import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
+  import { Badge } from "#lib/components/ui/badge/index.js";
+  import { badgeTone } from "#lib/components/common/badge-tones.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import PageNav from "#lib/components/common/PageNav.svelte";
+  import StatusTabs from "#lib/components/common/StatusTabs.svelte";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Empty from "#lib/components/ui/empty/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
   import { date, initials } from "#lib/utils/format.ts";
   import type { PageProps } from "./$types";
   import { move, reveal } from "#lib/utils/motion.ts";
@@ -40,7 +44,7 @@
 
 <div class="mb-8">
   <h1 class="text-3xl font-medium tracking-tight">Alumni verification</h1>
-  <p class="mt-1 text-muted">Check each proof, then approve or reject. The alumnus gets an email with your decision.</p>
+  <p class="mt-1 text-muted-foreground">Check each proof, then approve or reject. The alumnus gets an email with your decision.</p>
 </div>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -56,8 +60,8 @@
   <form role="search" class="flex gap-2">
     {#if page.url.searchParams.get("status")}<input type="hidden" name="status" value={page.url.searchParams.get("status")} />{/if}
     <label class="sr-only" for="q">Search by name or email</label>
-    <input id="q" name="q" value={data.q} placeholder="Name or email" class="{inputClass} w-56" />
-    <Button variant="secondary" type="submit">Search</Button>
+    <Input id="q" name="q" value={data.q} placeholder="Name or email" class="w-56" />
+    <Button size="lg" variant="outline" type="submit">Search</Button>
   </form>
 </div>
 
@@ -66,36 +70,38 @@
 {#if data.alumni.items.length}
   <ul class="space-y-3">
     {#each data.alumni.items as person (person.id)}
-      <li animate:move transition:reveal class="{cardClass} p-5">
+      <li animate:move transition:reveal>
+        <Card.Root size="sm">
+        <Card.Content class="block">
         <div class="flex flex-wrap items-center gap-4">
           <span class="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft font-medium text-brand">
             {initials(person.name)}
           </span>
           <div class="min-w-0 flex-1">
             <p class="font-medium">{person.name}</p>
-            <p class="truncate text-sm text-muted">{person.email} · Joined {date(person.createdAt)}</p>
+            <p class="truncate text-sm text-muted-foreground">{person.email} · Joined {date(person.createdAt)}</p>
             {#if person.company || person.classYear}
-              <p class="text-sm text-muted">
+              <p class="text-sm text-muted-foreground">
                 {[person.company, person.classYear && `Class of ${person.classYear}`].filter(Boolean).join(" · ")}
               </p>
             {/if}
           </div>
           {#if person.alumniStatus}
-            <Badge tone={tone[person.alumniStatus]}>{person.alumniStatus === "PENDING" ? "Waiting" : person.alumniStatus === "VERIFIED" ? "Verified" : "Rejected"}</Badge>
+            <Badge variant="secondary" class={badgeTone[tone[person.alumniStatus]]}>{person.alumniStatus === "PENDING" ? "Waiting" : person.alumniStatus === "VERIFIED" ? "Verified" : "Rejected"}</Badge>
           {:else}
-            <Badge>No proof yet</Badge>
+            <Badge variant="secondary" class={badgeTone.neutral}>No proof yet</Badge>
           {/if}
           {#if person.hasProof}
-            <Button variant="secondary" size="sm" onclick={() => openFile(`/admin/alumni/${person.id}/proof`)}>View proof</Button>
+            <Button variant="outline" onclick={() => openFile(`/admin/alumni/${person.id}/proof`)}>View proof</Button>
           {/if}
           {#if person.alumniStatus === "PENDING"}
-            <Button size="sm" disabled={busy} onclick={() => decide(person.id, "VERIFIED")}>Approve</Button>
-            <Button variant="ghost" size="sm" class="text-red-600" onclick={() => ((rejecting = person.id), (reason = ""))}>Reject</Button>
+            <Button disabled={busy} onclick={() => decide(person.id, "VERIFIED")}>Approve</Button>
+            <Button variant="destructive" onclick={() => ((rejecting = person.id), (reason = ""))}>Reject</Button>
           {/if}
         </div>
 
         {#if person.alumniStatus === "REJECTED" && person.rejectionReason}
-          <p class="mt-3 text-sm text-muted">Reason sent: {person.rejectionReason}</p>
+          <p class="mt-3 text-sm text-muted-foreground">Reason sent: {person.rejectionReason}</p>
         {/if}
 
         {#if rejecting === person.id}
@@ -104,22 +110,26 @@
             class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4"
             onsubmit={(e) => (e.preventDefault(), decide(person.id, "REJECTED"))}
           >
-            <label class="min-w-64 flex-1 text-sm font-medium">
-              Reason (sent to {person.name.split(" ")[0]} by email)
+            <Field.Field class="min-w-64 flex-1">
+              <Field.Label for="reason-{person.id}">Reason (sent to {person.name.split(" ")[0]} by email)</Field.Label>
               <!-- svelte-ignore a11y_autofocus -->
-              <input class="{inputClass} mt-1.5" bind:value={reason} required maxlength="500" autofocus placeholder="e.g. The document is unreadable" />
-            </label>
-            <Button type="submit" size="md" class="bg-red-600 hover:bg-red-700" disabled={busy || !reason.trim()}>Send rejection</Button>
-            <Button variant="ghost" type="button" onclick={() => (rejecting = null)}>Cancel</Button>
+              <Input id="reason-{person.id}" bind:value={reason} required maxlength={500} autofocus placeholder="e.g. The document is unreadable" />
+            </Field.Field>
+            <Button variant="destructive" type="submit" size="lg" disabled={busy || !reason.trim()}>Send rejection</Button>
+            <Button size="lg" variant="ghost" type="button" onclick={() => (rejecting = null)}>Cancel</Button>
           </form>
         {/if}
+      </Card.Content>
+        </Card.Root>
       </li>
     {/each}
   </ul>
-  <Pagination page={data.alumni.page} totalPages={data.alumni.totalPages} />
+  <PageNav page={data.alumni.page} totalPages={data.alumni.totalPages} />
 {:else}
-  <div class="{cardClass} p-10 text-center">
-    <p class="font-medium">Nothing here</p>
-    <p class="mt-1 text-sm text-muted">New proofs show up in Waiting as soon as alumni upload them.</p>
-  </div>
+  <Empty.Root class="rounded-xl border bg-card">
+    <Empty.Header>
+      <Empty.Title>Nothing here</Empty.Title>
+      <Empty.Description>New proofs show up in Waiting as soon as alumni upload them.</Empty.Description>
+    </Empty.Header>
+  </Empty.Root>
 {/if}

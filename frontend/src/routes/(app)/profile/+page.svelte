@@ -12,7 +12,7 @@
 <div class="mx-auto max-w-3xl space-y-6">
   <div>
     <h1 class="text-3xl font-medium tracking-tight">Profile</h1>
-    <p class="mt-1 break-words text-muted">Signed in as {auth.user?.email}</p>
+    <p class="mt-1 break-words text-muted-foreground">Signed in as {auth.user?.email}</p>
   </div>
   {#if data.profile}<ProfileForm profile={data.profile} skills={data.skills} />{/if}
   <PasswordForm />

@@ -4,7 +4,8 @@
   import type { Job, Skill } from "../../types/api.ts";
   import { initials, jobTypeLabel, timeAgo, workModeLabel } from "../../utils/format.ts";
   import { skillIcon } from "../../utils/skill-icons.ts";
-  import Badge from "../ui/Badge.svelte";
+  import { Badge } from "#lib/components/ui/badge/index.js";
+  import { badgeTone } from "#lib/components/common/badge-tones.ts";
 
   // `matched`: the viewer's own skills that this job asks for; they come first and stand out.
   type Props = { job: Job; matched?: Skill[]; reload?: boolean; class?: string };
@@ -32,15 +33,15 @@
     </span>
     <span class="min-w-0 flex-1">
       <span class="block truncate text-[17px] leading-snug font-medium transition-colors group-hover/card:text-brand">{job.title}</span>
-      <span class="mt-0.5 block truncate text-sm text-muted">{job.company} · {timeAgo(job.createdAt)}</span>
+      <span class="mt-0.5 block truncate text-sm text-muted-foreground">{job.company} · {timeAgo(job.createdAt)}</span>
     </span>
-    {#if job.status === "CLOSED"}<Badge>Closed</Badge>{/if}
+    {#if job.status === "CLOSED"}<Badge variant="secondary" class={badgeTone.neutral}>Closed</Badge>{/if}
   </div>
 
   <div class="mt-4 flex flex-wrap items-center gap-1.5">
-    <Badge tone={modeTone[job.workMode]}>{workModeLabel[job.workMode]}</Badge>
-    <Badge>{jobTypeLabel[job.type]}</Badge>
-    <span class="inline-flex items-center gap-1 px-1 text-xs text-muted">
+    <Badge variant="secondary" class={badgeTone[modeTone[job.workMode]]}>{workModeLabel[job.workMode]}</Badge>
+    <Badge variant="secondary" class={badgeTone.neutral}>{jobTypeLabel[job.type]}</Badge>
+    <span class="inline-flex items-center gap-1 px-1 text-xs text-muted-foreground">
       <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" />
       </svg>
@@ -56,7 +57,7 @@
           {#if icon}<img src={icon} alt="" width="20" height="20" class="size-5 object-contain" />{/if}{skill.name}
         </span>
       {/each}
-      {#if skills.length > 4}<span class="px-1 py-1 text-xs text-muted">+{skills.length - 4}</span>{/if}
+      {#if skills.length > 4}<span class="px-1 py-1 text-xs text-muted-foreground">+{skills.length - 4}</span>{/if}
     </div>
   {/if}
   {#if matched.length}
@@ -66,11 +67,11 @@
   <div class="min-h-5 flex-1"></div>
   <div class="flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
     {#if job.status === "OPEN" && daysLeft !== null && daysLeft >= 0}
-      <span class={daysLeft <= 7 ? "font-medium text-amber-700" : "text-muted"}>
+      <span class={daysLeft <= 7 ? "font-medium text-amber-700" : "text-muted-foreground"}>
         {daysLeft === 0 ? "Closes today" : `Closes in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`}
       </span>
     {:else}
-      <span class="text-muted">{job.status === "OPEN" ? "Open until filled" : "No longer accepting"}</span>
+      <span class="text-muted-foreground">{job.status === "OPEN" ? "Open until filled" : "No longer accepting"}</span>
     {/if}
     <span class="inline-flex items-center gap-1 font-medium text-brand">
       View job

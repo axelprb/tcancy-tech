@@ -2,9 +2,11 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { homeFor } from "#lib/auth/guard.ts";
-  import Button from "#lib/components/ui/Button.svelte";
-  import Field from "#lib/components/ui/Field.svelte";
-  import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
+  import * as Field from "#lib/components/ui/field/index.js";
+  import { Input } from "#lib/components/ui/input/index.js";
+  import { Spinner } from "#lib/components/ui/spinner/index.js";
   import { auth, login } from "#lib/state/auth.svelte.ts";
   import { reveal } from "#lib/utils/motion.ts";
 
@@ -32,21 +34,29 @@
 
 <svelte:head><title>Log in · TCancy</title></svelte:head>
 
-<div class="{cardClass} p-8">
-  <h1 class="text-2xl font-medium tracking-tight">Welcome back</h1>
-  <p class="mt-1 mb-6 text-sm text-muted">Log in to apply, post jobs or review applicants.</p>
-  <form onsubmit={submit} class="space-y-4">
-    <Field label="Email">
-      <input class={inputClass} type="email" bind:value={email} required autocomplete="email" />
-    </Field>
-    <Field label="Password">
-      <input class={inputClass} type="password" bind:value={password} required autocomplete="current-password" />
-    </Field>
-    <a href="/forgot-password" class="block w-fit text-sm font-medium text-brand hover:underline">Forgot password?</a>
-    {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
-    <Button type="submit" block disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
-  </form>
-  <p class="mt-6 text-center text-sm text-muted">
-    No account yet? <a href="/register" class="font-medium text-brand hover:underline">Sign up</a>
-  </p>
-</div>
+<Card.Root>
+  <Card.Header>
+    <Card.Title><h1 class="text-2xl font-medium tracking-tight">Welcome back</h1></Card.Title>
+    <Card.Description>Log in to apply, post jobs or review applicants.</Card.Description>
+  </Card.Header>
+  <Card.Content>
+    <form onsubmit={submit} class="flex flex-col gap-5">
+      <Field.Field>
+        <Field.Label for="login-email">Email</Field.Label>
+        <Input id="login-email" type="email" bind:value={email} required autocomplete="email" />
+      </Field.Field>
+      <Field.Field>
+        <Field.Label for="login-password">Password</Field.Label>
+        <Input id="login-password" type="password" bind:value={password} required autocomplete="current-password" />
+      </Field.Field>
+      <a href="/forgot-password" class="w-fit text-sm font-medium text-brand hover:underline">Forgot password?</a>
+      {#if error}<p class="text-sm text-destructive" role="alert" transition:reveal>{error}</p>{/if}
+      <Button class="w-full" size="lg" type="submit" disabled={busy}>
+        {#if busy}<Spinner />{/if}{busy ? "Logging in…" : "Log in"}
+      </Button>
+    </form>
+  </Card.Content>
+  <Card.Footer class="justify-center text-sm text-muted-foreground">
+    <p>No account yet? <a href="/register" class="font-medium text-brand hover:underline">Sign up</a></p>
+  </Card.Footer>
+</Card.Root>

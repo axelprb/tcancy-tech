@@ -3,6 +3,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
+  import { reveal } from "#lib/utils/motion.ts";
 
   let email = $state("");
   let error = $state("");
@@ -42,7 +43,7 @@
       <Field label="Email">
         <input class={inputClass} type="email" bind:value={email} required autocomplete="email" />
       </Field>
-      {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
+      {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
       <Button type="submit" block disabled={busy}>{busy ? "Sending…" : "Send link"}</Button>
     </form>
   {/if}

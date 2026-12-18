@@ -20,9 +20,14 @@
     <a
       href={href(o.value)}
       aria-current={current === o.value ? "page" : undefined}
-      class="rounded-lg px-3 py-1.5 font-medium transition {current === o.value
-        ? 'bg-brand text-white'
-        : 'text-muted hover:bg-surface hover:text-ink'}">{o.label}</a
+      class="relative rounded-lg px-3 py-1.5 font-medium transition {current === o.value
+        ? 'text-white'
+        : 'text-muted hover:bg-surface hover:text-ink'}"
     >
+      <!-- One named pill behind the active tab: the page transition slides it to the new tab. -->
+      {#if current === o.value}<span class="absolute inset-0 rounded-lg bg-brand [view-transition-name:status-tab]"></span>{/if}
+      <!-- Labels get names too: named parts paint above the page, and later ones above the pill. -->
+      <span class="relative" style:view-transition-name="tab-{o.value || 'all'}">{o.label}</span>
+    </a>
   {/each}
 </nav>

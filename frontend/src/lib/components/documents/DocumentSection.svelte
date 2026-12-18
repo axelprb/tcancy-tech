@@ -7,6 +7,7 @@
   import Button from "../ui/Button.svelte";
   import { cardClass, fileInputClass } from "../ui/styles.ts";
   import VideoButton from "./VideoButton.svelte";
+  import { move, reveal } from "../../utils/motion.ts";
 
   type Props = { type: DocumentType; title: string; text: string; documents: Document[]; onChange: () => Promise<void> };
   let { type, title, text, documents, onChange }: Props = $props();
@@ -49,7 +50,7 @@
   {#if documents.length}
     <ul class="mt-5 divide-y divide-line border-y border-line">
       {#each documents as doc (doc.id)}
-        <li class="flex flex-wrap items-center gap-3 py-4">
+        <li animate:move transition:reveal class="flex flex-wrap items-center gap-3 py-4">
           <div class="min-w-0 flex-1 basis-48">
             <p class="truncate font-medium" title={doc.name}>{doc.name}</p>
             <p class="text-sm text-muted">Added {date(doc.createdAt)}{doc.inUse ? " · Used in an application" : ""}</p>
@@ -76,6 +77,6 @@
       <span class="mt-1 block text-xs font-normal text-muted">{rules.formats}, up to {rules.maxMb} MB. Uploads as soon as you choose it.</span>
     </label>
   {/if}
-  {#if busy}<p class="mt-3 text-sm text-muted" role="status">Working…</p>{/if}
-  {#if error}<p class="mt-3 text-sm text-red-600" role="alert">{error}</p>{/if}
+  {#if busy}<p class="mt-3 text-sm text-muted" role="status" transition:reveal>Working…</p>{/if}
+  {#if error}<p class="mt-3 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
 </section>

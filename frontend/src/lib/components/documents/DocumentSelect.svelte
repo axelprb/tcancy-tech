@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Document, DocumentType } from "../../types/api.ts";
   import { documentRules } from "../../utils/documents.ts";
+  import { reveal } from "../../utils/motion.ts";
   import Field from "../ui/Field.svelte";
   import { fileInputClass, inputClass } from "../ui/styles.ts";
 
@@ -31,7 +32,9 @@
   {/if}
 </Field>
 {#if (documents.length || optional) && selected === "new"}
-  <Field label="New {type === 'CV' ? 'CV' : 'video'}" hint="{rules.formats}, up to {rules.maxMb} MB">{@render picker()}</Field>
+  <div transition:reveal>
+    <Field label="New {type === 'CV' ? 'CV' : 'video'}" hint="{rules.formats}, up to {rules.maxMb} MB">{@render picker()}</Field>
+  </div>
 {/if}
 
 {#snippet picker()}

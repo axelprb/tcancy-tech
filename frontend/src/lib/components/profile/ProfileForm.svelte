@@ -8,6 +8,7 @@
   import Field from "../ui/Field.svelte";
   import SkillPicker from "../ui/SkillPicker.svelte";
   import { cardClass, inputClass } from "../ui/styles.ts";
+  import { reveal } from "../../utils/motion.ts";
 
   let { profile, skills }: { profile: Profile; skills: Skill[] } = $props();
 
@@ -80,7 +81,7 @@
 
   <div class="flex flex-wrap items-center gap-4 border-t border-line pt-5">
     <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button>
-    {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
-    {#if saved}<p class="text-sm text-emerald-700" role="status">Profile saved.</p>{/if}
+    {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
+    {#if saved}<p class="text-sm text-emerald-700" role="status" transition:reveal>Profile saved.</p>{/if}
   </div>
 </form>

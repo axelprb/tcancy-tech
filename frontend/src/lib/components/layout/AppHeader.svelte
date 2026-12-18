@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { auth, logout } from "../../state/auth.svelte.ts";
+  import { reveal } from "../../utils/motion.ts";
   import Button from "../ui/Button.svelte";
 
   type Link = { href: string; label: string };
@@ -25,7 +26,8 @@
   }
 </script>
 
-<header class="sticky top-0 z-20 border-b border-line bg-white/95">
+<!-- Named for the page transition, so the header stays still while the page under it changes. -->
+<header class="sticky top-0 z-20 border-b border-line bg-white/95 [view-transition-name:app-header]">
   <div class="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
     <!-- The landing page loads its own design kit, so it is opened as a fresh document. -->
     <a href="/home" data-sveltekit-reload class="flex items-center gap-2 text-lg font-semibold tracking-tight">
@@ -37,13 +39,16 @@
 
     <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
       {#each links as link (link.href)}
+        {@const current = page.url.pathname.startsWith(link.href)}
         <a
           href={link.href}
-          class="rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:text-ink
+          class="relative rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:text-ink
             aria-[current=page]:text-brand"
-          aria-current={page.url.pathname.startsWith(link.href) ? "page" : undefined}
+          aria-current={current ? "page" : undefined}
         >
           {link.label}
+          <!-- One named underline: the page transition slides it to the new link. -->
+          {#if current}<span class="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-brand [view-transition-name:nav-current]"></span>{/if}
         </a>
       {/each}
     </nav>
@@ -77,7 +82,7 @@
 
   {#if open}
     <!-- Mobile menu: closes on any link tap. -->
-    <nav class="border-t border-line px-4 py-3 md:hidden" aria-label="Mobile">
+    <nav class="border-t border-line px-4 py-3 md:hidden" aria-label="Mobile" transition:reveal>
       <div class="flex flex-col gap-1" role="presentation" onclick={() => (open = false)}>
         {#each links as link (link.href)}
           <a href={link.href} class="rounded-lg px-3 py-3 text-sm font-medium hover:bg-surface">{link.label}</a>

@@ -9,6 +9,7 @@
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
   import { date, initials } from "#lib/utils/format.ts";
   import type { PageProps } from "./$types";
+  import { move, reveal } from "#lib/utils/motion.ts";
 
   let { data }: PageProps = $props();
   const tone = { PENDING: "amber", VERIFIED: "green", REJECTED: "red" } as const;
@@ -60,12 +61,12 @@
   </form>
 </div>
 
-{#if error}<p class="mb-4 text-sm text-red-600" role="alert">{error}</p>{/if}
+{#if error}<p class="mb-4 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
 
 {#if data.alumni.items.length}
   <ul class="space-y-3">
     {#each data.alumni.items as person (person.id)}
-      <li class="{cardClass} p-5">
+      <li animate:move transition:reveal class="{cardClass} p-5">
         <div class="flex flex-wrap items-center gap-4">
           <span class="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft font-medium text-brand">
             {initials(person.name)}
@@ -99,6 +100,7 @@
 
         {#if rejecting === person.id}
           <form
+            transition:reveal
             class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4"
             onsubmit={(e) => (e.preventDefault(), decide(person.id, "REJECTED"))}
           >

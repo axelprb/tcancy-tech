@@ -6,6 +6,7 @@
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
   import { auth } from "#lib/state/auth.svelte.ts";
   import type { User } from "#lib/types/api.ts";
+  import { reveal } from "#lib/utils/motion.ts";
 
   const status = $derived(auth.user?.alumniStatus ?? null);
   const types = ["application/pdf", "image/png", "image/jpeg"];
@@ -83,7 +84,7 @@
             required
           />
         </Field>
-        {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
+        {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
         <Button type="submit" disabled={busy}>{busy ? "Uploading…" : status ? "Upload new proof" : "Upload proof"}</Button>
       </form>
     {/if}

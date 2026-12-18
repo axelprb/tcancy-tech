@@ -6,6 +6,7 @@
   import Field from "#lib/components/ui/Field.svelte";
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
   import { auth, login } from "#lib/state/auth.svelte.ts";
+  import { reveal } from "#lib/utils/motion.ts";
 
   let email = $state("");
   let password = $state("");
@@ -42,7 +43,7 @@
       <input class={inputClass} type="password" bind:value={password} required autocomplete="current-password" />
     </Field>
     <a href="/forgot-password" class="block w-fit text-sm font-medium text-brand hover:underline">Forgot password?</a>
-    {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
+    {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
     <Button type="submit" block disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
   </form>
   <p class="mt-6 text-center text-sm text-muted">

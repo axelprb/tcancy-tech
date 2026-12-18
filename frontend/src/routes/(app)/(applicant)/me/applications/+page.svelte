@@ -8,6 +8,7 @@
   import { cardClass } from "#lib/components/ui/styles.ts";
   import { applicationStatusLabel, applicationStatusTone, date } from "#lib/utils/format.ts";
   import type { PageProps } from "./$types";
+  import { move, reveal } from "#lib/utils/motion.ts";
 
   let { data }: PageProps = $props();
   let error = $state("");
@@ -42,12 +43,12 @@
   />
 </div>
 
-{#if error}<p class="mb-4 text-sm text-red-600" role="alert">{error}</p>{/if}
+{#if error}<p class="mb-4 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
 
 {#if data.applications.items.length}
   <ul class="space-y-3">
     {#each data.applications.items as app (app.id)}
-      <li class="{cardClass} flex flex-wrap items-center gap-4 p-5">
+      <li animate:move transition:reveal class="{cardClass} flex flex-wrap items-center gap-4 p-5">
         <div class="min-w-0 flex-1 basis-48">
           <a href="/me/applications/{app.id}" class="font-medium hover:text-brand">{app.job.title}</a>
           <p class="text-sm text-muted">

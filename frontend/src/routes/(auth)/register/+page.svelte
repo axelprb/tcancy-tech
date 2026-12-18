@@ -6,6 +6,7 @@
   import Field from "#lib/components/ui/Field.svelte";
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
   import { register } from "#lib/state/auth.svelte.ts";
+  import { reveal } from "#lib/utils/motion.ts";
 
   type Role = "APPLICANT" | "ALUMNI";
   const roles: [Role, string][] = [
@@ -76,7 +77,7 @@
         Next you upload proof of graduation. You can post jobs once an admin approves it.
       </p>
     {/if}
-    {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
+    {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
     <Button type="submit" block disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>
   </form>
   <p class="mt-6 text-center text-sm text-muted">

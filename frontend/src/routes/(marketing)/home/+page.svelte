@@ -92,6 +92,10 @@
     scroll-margin-top: calc(var(--nav) - 24px); /* a menu link must not put the heading under the fixed nav */
   }
 
+  /* Menu links (#jobs, #how, #signup) glide to their section. Scoped to the kit's html attribute, so app pages
+     keep an instant scroll to the top on navigation; the kit turns it off again for reduced motion. */
+  :global(html[data-type="software"]) { scroll-behavior: smooth; }
+
   /* Picks up where the portal's exit stops: same ground colour, then the page fades in and zooms out to its size.
      The nav only fades: it is position: fixed. */
   .enter :global(> header) { animation: fade-in 0.7s ease-out backwards; }

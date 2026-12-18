@@ -13,6 +13,7 @@
   import LatestJobs from "#lib/components/landing/LatestJobs.svelte";
   import Statement from "#lib/components/landing/Statement.svelte";
   import HowItWorks from "#lib/components/landing/HowItWorks.svelte";
+  import Testimonials from "#lib/components/landing/Testimonials.svelte";
   import SignupSection from "#lib/components/landing/SignupSection.svelte";
   import Closing from "#lib/components/landing/Closing.svelte";
   import { loadKit, startKit, unloadKit } from "#lib/utils/design-kit.ts";
@@ -78,6 +79,7 @@
     <LatestJobs jobs={data.jobs} total={data.total} />
     <Statement />
     <HowItWorks />
+    <Testimonials items={data.testimonials} />
     <SignupSection />
   </main>
   <Closing />

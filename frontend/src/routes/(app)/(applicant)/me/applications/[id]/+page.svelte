@@ -1,5 +1,6 @@
 <script lang="ts">
   import { openFile } from "#lib/api/client.ts";
+  import TestimonialForm from "#lib/components/applications/TestimonialForm.svelte";
   import VideoButton from "#lib/components/documents/VideoButton.svelte";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { badgeTone } from "#lib/components/common/badge-tones.ts";
@@ -52,10 +53,13 @@
   </Card.Content>
   </Card.Root>
 
-  <Card.Root class="h-fit">
-    <Card.Content class="block">
-    <h2 class="font-medium">Your cover note</h2>
-    <p class="mt-2 text-sm break-words whitespace-pre-line text-muted-foreground">{app.coverNote ?? "You applied without a cover note."}</p>
-  </Card.Content>
-  </Card.Root>
+  <div class="flex flex-col gap-6">
+    <Card.Root class="h-fit">
+      <Card.Content class="block">
+        <h2 class="font-medium">Your cover note</h2>
+        <p class="mt-2 text-sm break-words whitespace-pre-line text-muted-foreground">{app.coverNote ?? "You applied without a cover note."}</p>
+      </Card.Content>
+    </Card.Root>
+    {#if app.status === "ACCEPTED" || data.testimonial}<TestimonialForm applicationId={app.id} testimonial={data.testimonial} />{/if}
+  </div>
 </div>

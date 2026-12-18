@@ -6,6 +6,7 @@
   import Button from "../ui/Button.svelte";
   import Field from "../ui/Field.svelte";
   import { inputClass } from "../ui/styles.ts";
+  import { reveal } from "../../utils/motion.ts";
 
   let { application, onUpdated }: { application: Application; onUpdated: () => Promise<void> } = $props();
 
@@ -48,7 +49,7 @@
       <textarea class={inputClass} name="note" rows="2" maxlength="500"></textarea>
     </Field>
     <div class="sm:col-start-2">
-      {#if error}<p class="mb-3 text-sm text-red-600" role="alert">{error}</p>{/if}
+      {#if error}<p class="mb-3 text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
       <Button type="submit" size="sm" disabled={busy}>{busy ? "Saving…" : "Save and email"}</Button>
     </div>
   </form>

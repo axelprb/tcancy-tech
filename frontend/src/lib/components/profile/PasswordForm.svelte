@@ -4,6 +4,7 @@
   import Button from "../ui/Button.svelte";
   import Field from "../ui/Field.svelte";
   import { cardClass, inputClass } from "../ui/styles.ts";
+  import { reveal } from "../../utils/motion.ts";
 
   let currentPassword = $state("");
   let newPassword = $state("");
@@ -46,7 +47,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-4">
     <Button type="submit" variant="secondary" disabled={busy}>{busy ? "Saving…" : "Change password"}</Button>
-    {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
-    {#if saved}<p class="text-sm text-emerald-700" role="status">Password changed.</p>{/if}
+    {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
+    {#if saved}<p class="text-sm text-emerald-700" role="status" transition:reveal>Password changed.</p>{/if}
   </div>
 </form>

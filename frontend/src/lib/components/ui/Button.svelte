@@ -19,7 +19,7 @@
   const classes = $derived(
     [
       "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition",
-      "hover:-translate-y-px active:translate-y-0 disabled:pointer-events-none disabled:opacity-50",
+      "hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
       size === "md" ? "h-11 px-5 text-sm" : "h-9 px-3.5 text-sm",
       block ? "w-full" : "",
       styles[variant],

@@ -8,6 +8,7 @@
   import Field from "../ui/Field.svelte";
   import SkillPicker from "../ui/SkillPicker.svelte";
   import { cardClass, inputClass } from "../ui/styles.ts";
+  import { reveal } from "../../utils/motion.ts";
 
   // `company` prefills a new job from the owner's profile.
   let { skills, job, company }: { skills: Skill[]; job?: Job; company?: string | null } = $props();
@@ -93,7 +94,7 @@
     </Field>
   {/if}
 
-  {#if message}<p class="text-sm text-red-600" role="alert">{message}</p>{/if}
+  {#if message}<p class="text-sm text-red-600" role="alert" transition:reveal>{message}</p>{/if}
   <div class="flex gap-3 border-t border-line pt-5">
     <Button type="submit" disabled={busy}>{busy ? "Saving…" : job ? "Save changes" : "Publish job"}</Button>
     <Button variant="secondary" href="/my-jobs">Cancel</Button>

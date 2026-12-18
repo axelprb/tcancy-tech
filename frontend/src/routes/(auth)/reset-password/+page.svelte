@@ -6,6 +6,7 @@
   import Field from "#lib/components/ui/Field.svelte";
   import { cardClass, inputClass } from "#lib/components/ui/styles.ts";
   import { auth } from "#lib/state/auth.svelte.ts";
+  import { reveal } from "#lib/utils/motion.ts";
 
   const token = $derived(page.url.hash.slice(1));
 
@@ -56,7 +57,7 @@
         <input class={inputClass} type="password" bind:value={password} required minlength="8" autocomplete="new-password" />
       </Field>
       {#if error}
-        <p class="text-sm text-red-600" role="alert">
+        <p class="text-sm text-red-600" role="alert" transition:reveal>
           {error}. <a href="/forgot-password" class="font-medium underline">Request a new link</a>
         </p>
       {/if}

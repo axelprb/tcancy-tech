@@ -8,6 +8,7 @@
   import Button from "../ui/Button.svelte";
   import Field from "../ui/Field.svelte";
   import { inputClass } from "../ui/styles.ts";
+  import { reveal } from "../../utils/motion.ts";
 
   let { jobId, documents, onApplied }: { jobId: string; documents: Document[]; onApplied: () => void } = $props();
 
@@ -58,6 +59,6 @@
   <Field label="Cover note" hint="Optional, up to 2000 characters">
     <textarea class={inputClass} bind:value={coverNote} rows="5" maxlength="2000"></textarea>
   </Field>
-  {#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
+  {#if error}<p class="text-sm text-red-600" role="alert" transition:reveal>{error}</p>{/if}
   <Button type="submit" block disabled={!!step}>{step || "Send application"}</Button>
 </form>

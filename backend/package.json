@@ -13,7 +13,8 @@
     "test:cov": "pnpm test --coverage",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev && prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:seed-jobs": "tsx prisma/seed-jobs.ts"
   },
   "keywords": [],
   "author": "",
